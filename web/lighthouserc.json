@@ -1,0 +1,99 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npx tsx scripts/e2e-server.ts",
+      "startServerReadyPattern": "e2e server on",
+      "startServerReadyTimeout": 90000,
+      "url": [
+        "http://127.0.0.1:4173/",
+        "http://127.0.0.1:4173/status",
+        "http://127.0.0.1:4173/try",
+        "http://127.0.0.1:4173/campaigns/cmp_demo_run/replay"
+      ],
+      "numberOfRuns": 3,
+      "settings": {
+        "chromeFlags": "--headless=new --no-sandbox"
+      }
+    },
+    "assert": {
+      "assertMatrix": [
+        {
+          "matchingUrlPattern": "4173/$",
+          "aggregationMethod": "median-run",
+          "assertions": {
+            "categories:performance": [
+              "error",
+              {
+                "minScore": 0.95
+              }
+            ],
+            "categories:accessibility": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:best-practices": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:seo": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0
+              }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "4173/(status|try|campaigns/cmp_demo_run/replay)$",
+          "aggregationMethod": "median-run",
+          "assertions": {
+            "categories:performance": [
+              "error",
+              {
+                "minScore": 0.95
+              }
+            ],
+            "categories:accessibility": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:best-practices": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "categories:seo": [
+              "error",
+              {
+                "minScore": 1
+              }
+            ],
+            "cumulative-layout-shift": [
+              "error",
+              {
+                "maxNumericValue": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "reports/lighthouse"
+    }
+  }
+}

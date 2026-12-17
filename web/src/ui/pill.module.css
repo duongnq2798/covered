@@ -1,0 +1,79 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  /* rem-sized, but never more than a share of a narrow screen: a bigger root font size must wrap the words, not widen the page. */
+  gap: min(var(--space-3), 3vw);
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-1) var(--space-1) min(var(--space-5), 6vw);
+  border: 1px solid var(--sunrise);
+  border-radius: var(--radius-pill);
+  background: var(--sunrise);
+  color: var(--on-sunrise);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.round {
+  display: grid;
+  place-items: center;
+  width: min(2.25rem, 10vw);
+  height: min(2.25rem, 10vw);
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--sunrise);
+}
+.secondary {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.secondary .round {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+/* Phones (spec §3.0): both buttons go full width. */
+@media (max-width: 39.99rem) {
+  .pill {
+    display: flex;
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+  .disabled {
+    justify-content: center;
+  }
+}
+.disabled {
+  cursor: not-allowed;
+  padding-inline: var(--space-5);
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
+}
+.reason {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pill .round {
+    transition: transform var(--dur-quick) var(--ease-out-expo);
+  }
+  .pill:hover .round {
+    transform: translateX(2px);
+  }
+  .pill:active {
+    transform: scale(0.98);
+  }
+}
+/* Reduced motion: no movement; the arrow button crossfades by opacity over 120 ms and every word and colour stays. */
+@media (prefers-reduced-motion: reduce) {
+  .pill .round {
+    transition: opacity var(--dur-reduced) linear;
+  }
+  .pill:hover .round {
+    opacity: 0.8;
+  }
+}

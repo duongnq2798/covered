@@ -1,0 +1,168 @@
+.card {
+  display: grid;
+  gap: var(--space-4);
+  padding: min(var(--space-6), 7vw);
+  border: 2px solid var(--covered);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.card h2 {
+  font-size: var(--step-title);
+}
+.when {
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+.hold {
+  position: relative;
+  overflow: hidden;
+  justify-self: start;
+  width: 100%;
+  max-width: 28rem;
+  min-height: 3.5rem;
+  --hold-pad: min(var(--space-6), 1em);
+  padding: var(--space-2) var(--hold-pad);
+  border: 2px solid var(--covered);
+  border-radius: var(--radius-pill);
+  text-align: center;
+  background: var(--surface);
+  color: var(--covered);
+  font: inherit;
+  font-weight: 600;
+  font-size: var(--step-lead);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.label {
+  position: relative;
+  display: block;
+}
+/* The fill is a window that slides in from the left. The label inside it slides out by the same distance on the same
+   clock, so the light copy of the words stays put and shows only where the fill has reached: every glyph is always
+   either covered-on-paper or paper-on-covered, never paper-on-paper. */
+.wipe {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--covered);
+  transform: translateX(-100%);
+}
+.wipeLabel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--hold-pad);
+  text-align: center;
+  color: var(--on-covered);
+  transform: translateX(100%);
+}
+/* Full while the hold is held and for as long as the approval is out or sent. */
+.card[data-phase="holding"] .wipe,
+.card[data-phase="booking"] .wipe,
+.card[data-phase="confirming"] .wipe,
+.card[data-phase="notifying"] .wipe,
+.card[data-phase="done"] .wipe,
+.card[data-phase="holding"] .wipeLabel,
+.card[data-phase="booking"] .wipeLabel,
+.card[data-phase="confirming"] .wipeLabel,
+.card[data-phase="notifying"] .wipeLabel,
+.card[data-phase="done"] .wipeLabel {
+  transform: translateX(0);
+}
+.hold[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.card[data-phase="failed"] .hold,
+.hold.off {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+/* The hint and the status share one grid cell: the status (a live region, always mounted) sits over the hint while it has
+   words, and an empty one takes no room of its own. Nothing below moves when either changes. */
+.notes {
+  display: grid;
+}
+.hint {
+  grid-area: 1 / 1;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.hint[data-covered="true"] {
+  visibility: hidden;
+}
+.status {
+  grid-area: 1 / 1;
+  font-weight: 600;
+}
+.signIn {
+  grid-area: 2 / 1;
+  margin-block-start: var(--space-2);
+  font-weight: 600;
+}
+.technical {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.card[data-phase="failed"] .status {
+  color: var(--alert);
+}
+.card[data-phase="done"] .status {
+  color: var(--covered);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-phase="holding"] .wipe,
+  .card[data-phase="holding"] .wipeLabel {
+    transition: transform var(--dur-hold) linear;
+  }
+  .card:not([data-phase="holding"]) .wipe,
+  .card:not([data-phase="holding"]) .wipeLabel {
+    transition: transform var(--dur-quick) var(--ease-out-expo);
+  }
+  .hold[data-released="odd"] {
+    animation: nudge-a var(--dur-base) var(--ease-out-expo);
+  }
+  .hold[data-released="even"] {
+    animation: nudge-b var(--dur-base) var(--ease-out-expo);
+  }
+}
+/* Nothing moves while holding: the words ("Keep holding…", "Still holding…", "Almost…") carry the progress. Once the
+   approval is sent the fill appears by a short crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  .wipe {
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--dur-reduced) linear;
+  }
+  .wipeLabel {
+    transform: none;
+  }
+  .card[data-phase="booking"] .wipe,
+  .card[data-phase="confirming"] .wipe,
+  .card[data-phase="notifying"] .wipe,
+  .card[data-phase="done"] .wipe {
+    opacity: 1;
+  }
+}
+/* Two identical shakes, so a second early release restarts the animation (the class name changes). */
+@keyframes nudge-a {
+  30% {
+    transform: translateX(-4px);
+  }
+  60% {
+    transform: translateX(3px);
+  }
+}
+@keyframes nudge-b {
+  30% {
+    transform: translateX(-4px);
+  }
+  60% {
+    transform: translateX(3px);
+  }
+}

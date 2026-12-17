@@ -1,0 +1,188 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: var(--space-11); /* focused elements stay clear of the sticky header (WCAG 2.4.11) */
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--step-body);
+  line-height: 1.6;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--step-h1);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: var(--step-h2);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+h3 {
+  font-size: var(--step-title);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.frame {
+  width: 100%;
+  max-width: var(--frame);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+@media (min-width: 40rem) {
+  .frame {
+    padding-inline: var(--space-6);
+  }
+}
+
+.page-narrow {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-10) var(--space-4);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: var(--space-3);
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--on-ink);
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* Voices (spec §2.4): people speak in serif italic, the machine in mono with tabular numerals. */
+.voice-human {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+/* The machine's numbers: Geist with tabular figures. Geist Mono only inside the disclosures (spec §3.0). */
+.voice-machine {
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+}
+[data-technical] .voice-machine,
+[data-engineers] .voice-machine {
+  font-family: var(--font-mono);
+}
+/* Pill eyebrow with a 1 px accent outline (spec §3.0). */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--sunrise);
+  border-radius: var(--radius-pill);
+  font-size: var(--step-small);
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--sunrise);
+}
+/* A headline's second line (spec §3.0). */
+.accent {
+  color: var(--sunrise);
+}
+/* A run's label sentence ("Simulated run: …"): a sentence, not an eyebrow. */
+.run-label {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+/* The one dark band (spec §3.0): the proof number and the limits only. */
+.ember {
+  background: var(--ember);
+  color: var(--on-ember);
+}
+.ember :focus-visible {
+  outline-color: var(--ember-accent);
+}
+.ember .eyebrow {
+  color: var(--ember-accent);
+  border-color: var(--ember-accent);
+}
+.ember .accent {
+  color: var(--ember-accent);
+}
+
+/* Safety net: this rule only shortens animations and stops loops. It never touches transitions: with the default
+   transition-property (all) a blanket duration would interpolate colours; each component owns its 120 ms
+   opacity/transform crossfade below (the Task 2 guards enforce transform and opacity only). CSS cannot turn a slide into a
+   crossfade generically, so each component (Tasks 8-14) owns its reduced-motion variant inside
+   (prefers-reduced-motion: reduce): opacity only, 120 ms, colour and text still change. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--dur-reduced) !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,184 @@
+/* The same frame as the header, the footer and every page: one left and one right edge (max-width and padding as .frame). */
+.board {
+  max-width: var(--frame);
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-10);
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "shift" "needs" "main" "side" "why" "tech";
+  align-items: start;
+  /* Older eyes (spec §3.1): never below 17 px on the Board. */
+  font-size: max(var(--step-body), 1.0625rem);
+}
+.shiftArea { grid-area: shift; }
+.needsArea { grid-area: needs; }
+/* Needs you renders only when something needs the scheduler (ruling B9); with nothing in it, its slot takes no room. */
+.needsArea:empty,
+.needsArea:has(> :only-child:empty) { display: none; }
+.mainArea { grid-area: main; display: grid; gap: var(--space-6); }
+.sideArea { grid-area: side; display: grid; gap: var(--space-6); align-content: start; }
+.whyArea { grid-area: why; }
+.techArea { grid-area: tech; }
+@media (min-width: 40rem) {
+  .board { padding-inline: var(--space-6); }
+}
+@media (min-width: 64rem) {
+  /* Wide: Needs you and What happened in a right column; the reading order (the DOM) is unchanged. */
+  .board {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    /* Needs you sits beside the top of the shift card, which spans two rows, so What happened starts right under Needs
+       you and the right column never waits for the left one (review Minor 1). */
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas: "shift needs" "shift side" "main side" "why side" "tech tech";
+    column-gap: var(--space-8);
+  }
+  .board:has(> .needsArea:empty),
+  .board:has(> .needsArea > :only-child:empty) {
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas: "shift side" "main side" "why side" "tech tech";
+  }
+}
+
+/* The shift card */
+.shift {
+  display: grid;
+  /* One track that may shrink to the card, so a big font wraps instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-3);
+  /* A phone keeps its width for words (and the hold control in its first screen); wider screens get room to breathe. */
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+@media (min-width: 40rem) {
+  .shift { padding: var(--space-6); }
+}
+/* em, so text zoom counts: at 200 % on a small phone, the frames give their width back to the words. */
+@media (max-width: 22em) {
+  .board { padding-inline: var(--space-2); }
+  .shift { padding: var(--space-3); }
+  .shift h1 { font-size: var(--step-title); }
+}
+.shift > * { max-inline-size: 100%; }
+.shift h1 {
+  font-size: var(--step-h2);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  /* A name or a time that is wider than the card breaks rather than widening the page. */
+  overflow-wrap: break-word;
+}
+/* The header row: what the data is, the connection, and the clock on the right (spec §3.5 gallery). */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  justify-self: stretch;
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.meta > :last-child { margin-inline-start: auto; }
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.connection[data-state="reconnecting"] {
+  color: var(--ink);
+}
+/* The source label reads as a word, not a code. */
+.sourceTag {
+  font-size: var(--step-small);
+  font-weight: 600;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+}
+.callout {
+  font-size: var(--step-lead);
+  color: var(--muted);
+}
+/* The status in words with its glyph. Green only once covered, red only when it needs you (spec §3.0). */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step-title);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.stamp > svg { flex: none; }
+.stamp[data-tone="good"] { color: var(--covered); }
+.stamp[data-tone="bad"] { color: var(--alert); }
+.next { color: var(--muted); text-wrap: pretty; }
+/* An uncovered shift is a hatched block with words, never red alone (spec §3.5 gallery). */
+.uncovered {
+  display: grid;
+  place-items: center;
+  justify-self: stretch;
+  min-block-size: 3rem;
+  padding-inline: var(--space-4);
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-card);
+  background: repeating-linear-gradient(135deg, var(--sunken) 0 6px, var(--surface) 6px 12px);
+  color: var(--ink);
+  font-weight: 600;
+}
+/* An empty Board is good news. */
+.goodNews {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step-title);
+  font-weight: 600;
+  color: var(--covered);
+}
+/* A cancel that is not good news: said plainly, in ink, with no colour of its own (review I2). */
+.cancelled {
+  font-size: var(--step-lead);
+  color: var(--ink);
+}
+.roster {
+  justify-self: stretch;
+  padding-block-end: var(--space-5);
+}
+
+/*
+ * The moment of covering (spec §3.5, ruling B10), only for a booking that arrives while someone watches (data-snap, from
+ * useSnap): the winner's row and the status settle, the receipt rises. A reload never plays it. Reduced motion: a
+ * 120 ms fade, and every word is already final.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .board[data-snap="on"] .stamp[data-state="covered"] { animation: settle var(--dur-settle) linear both; transform-origin: left center; }
+  .board[data-snap="on"] li[data-key][data-state="covered"] { animation: settle var(--dur-settle) linear both; }
+  .board[data-snap="on"] [data-receipt] { animation: rise var(--dur-slow) var(--ease-out-expo) var(--dur-quick) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board[data-snap="on"] .stamp[data-state="covered"],
+  .board[data-snap="on"] li[data-key][data-state="covered"],
+  .board[data-snap="on"] [data-receipt] { animation: fade-in var(--dur-reduced) linear both; }
+}
+@keyframes settle {
+  0% { transform: scale(1); animation-timing-function: var(--ease-out-expo); }
+  27% { transform: scale(1.02); animation-timing-function: var(--ease-spring); }
+  100% { transform: scale(1); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Signed out (spec §3.5 gallery): the Board's shape, faint, behind one card. Surface and line only, no text. */
+.signedOut { display: grid; max-width: var(--frame); margin-inline: auto; padding: var(--space-6) var(--space-4); }
+.signedOut > * { grid-area: 1 / 1; }
+.ghost { display: grid; gap: var(--space-4); opacity: 0.45; pointer-events: none; }
+.ghostShift { block-size: 9rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.ghostRow { block-size: 4.5rem; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--sunken); }
+.signedOutCard { align-self: center; justify-self: center; max-inline-size: 30rem; padding: var(--space-6); border: 1px solid var(--line-strong); border-radius: var(--radius-card); background: var(--surface); }

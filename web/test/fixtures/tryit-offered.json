@@ -1,0 +1,330 @@
+{
+  "campaignId": "cmp_00000000-0000-4000-8000-000000000001",
+  "sandboxId": "run_FixtureRun000000000000",
+  "source": "sim",
+  "status": "DIALING",
+  "mode": "auto",
+  "rulesVersion": 1,
+  "tz": "America/New_York",
+  "shift": {
+    "shiftId": "FixtureR_sh_lan_1",
+    "clientId": "FixtureR_cl_alvarez",
+    "clientName": "Mrs. Alvarez",
+    "street": "Pine Street",
+    "startAt": "2026-12-10T13:00:00.000Z",
+    "endAt": "2026-12-10T17:00:00.000Z"
+  },
+  "callout": {
+    "caregiverId": "FixtureR_cg_lan",
+    "firstName": "Lan",
+    "reason": "sick"
+  },
+  "openedAt": "2026-12-10T10:02:00.000Z",
+  "escalateAt": "2026-12-10T10:10:00.000Z",
+  "closedAt": null,
+  "wave": 1,
+  "candidates": [
+    {
+      "caregiverId": "FixtureR_cg_minh",
+      "firstName": "Minh",
+      "rank": 1,
+      "score": 3.8,
+      "reasons": [
+        "worked with Mrs. Alvarez 6×",
+        "2 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_grace",
+      "firstName": "Grace",
+      "rank": 2,
+      "score": 0.5,
+      "reasons": [
+        "5 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_rosa",
+      "firstName": "Rosa",
+      "rank": 3,
+      "score": -0.2,
+      "reasons": [
+        "12 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_fatima",
+      "firstName": "Fatima",
+      "rank": 4,
+      "score": -0.8,
+      "reasons": [
+        "18 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_nadia",
+      "firstName": "Nadia",
+      "rank": 5,
+      "score": -0.8,
+      "reasons": [
+        "18 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_ivan",
+      "firstName": "Ivan",
+      "rank": 6,
+      "score": -0.9,
+      "reasons": [
+        "19 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_keisha",
+      "firstName": "Keisha",
+      "rank": 7,
+      "score": -1,
+      "reasons": [
+        "20 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_rafael",
+      "firstName": "Rafael",
+      "rank": 8,
+      "score": -1,
+      "reasons": [
+        "20 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_gabriel",
+      "firstName": "Gabriel",
+      "rank": 9,
+      "score": -1.1,
+      "reasons": [
+        "21 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_mei",
+      "firstName": "Mei",
+      "rank": 10,
+      "score": -1.2,
+      "reasons": [
+        "22 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_omar",
+      "firstName": "Omar",
+      "rank": 11,
+      "score": -1.3,
+      "reasons": [
+        "23 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_jamal",
+      "firstName": "Jamal",
+      "rank": 12,
+      "score": -1.4,
+      "reasons": [
+        "24 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_priya",
+      "firstName": "Priya",
+      "rank": 13,
+      "score": -1.9,
+      "reasons": [
+        "29 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_quinn",
+      "firstName": "Quinn",
+      "rank": 14,
+      "score": -1.9,
+      "reasons": [
+        "29 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_teresa",
+      "firstName": "Teresa",
+      "rank": 15,
+      "score": -2,
+      "reasons": [
+        "30 min away"
+      ]
+    },
+    {
+      "caregiverId": "FixtureR_cg_esther",
+      "firstName": "Esther",
+      "rank": 16,
+      "score": -3,
+      "reasons": [
+        "40 min away"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "caregiverId": "FixtureR_cg_amara",
+      "firstName": "Amara",
+      "rule": "hazard_exclusion",
+      "reason": "can't be around dog"
+    },
+    {
+      "caregiverId": "FixtureR_cg_beatriz",
+      "firstName": "Beatriz",
+      "rule": "credential_required",
+      "reason": "CPR expired 2026-11-30"
+    },
+    {
+      "caregiverId": "FixtureR_cg_chloe",
+      "firstName": "Chloe",
+      "rule": "overlapping_shift",
+      "reason": "already booked 08:00–12:00"
+    },
+    {
+      "caregiverId": "FixtureR_cg_daniel",
+      "firstName": "Daniel",
+      "rule": "inactive",
+      "reason": "inactive"
+    },
+    {
+      "caregiverId": "FixtureR_cg_hana",
+      "firstName": "Hana",
+      "rule": "no_calls_opt_in",
+      "reason": "not opted in to calls"
+    },
+    {
+      "caregiverId": "FixtureR_cg_lan",
+      "firstName": "Lan",
+      "rule": "callout_caregiver",
+      "reason": "called out of this shift"
+    },
+    {
+      "caregiverId": "FixtureR_cg_linh",
+      "firstName": "Linh",
+      "rule": "quiet_hours",
+      "reason": "quiet hours until 08:00"
+    },
+    {
+      "caregiverId": "FixtureR_cg_uma",
+      "firstName": "Uma",
+      "rule": "hazard_exclusion",
+      "reason": "can't be around dog"
+    }
+  ],
+  "needsApproval": [
+    {
+      "caregiverId": "FixtureR_cg_tuan",
+      "firstName": "Tuan",
+      "reasons": [
+        "would reach 42 h"
+      ]
+    }
+  ],
+  "skipped": [],
+  "lanes": [
+    {
+      "attemptId": "att_00000000-0000-4000-8000-000000000002",
+      "caregiverId": "FixtureR_cg_minh",
+      "firstName": "Minh",
+      "wave": 1,
+      "rank": 1,
+      "playedByAi": true,
+      "state": "talking",
+      "startedAt": "2026-12-10T10:02:00.000Z",
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "answeredAt": "2026-12-10T10:02:00.000Z",
+      "endedAt": null,
+      "reason": null,
+      "turns": [
+        {
+          "speaker": "agent",
+          "text": "Hi, this is Covered, the AI scheduling line for Northfield Home Care.",
+          "interrupted": false,
+          "at": "2026-12-10T10:02:00.000Z"
+        },
+        {
+          "speaker": "agent",
+          "text": "Minh, you've worked with Mrs. Alvarez before: can you take a shift there today at 8 a.m.?",
+          "interrupted": false,
+          "at": "2026-12-10T10:02:00.000Z"
+        }
+      ],
+      "tools": []
+    },
+    {
+      "attemptId": "att_00000000-0000-4000-8000-000000000003",
+      "caregiverId": "FixtureR_cg_grace",
+      "firstName": "Grace",
+      "wave": 1,
+      "rank": 2,
+      "playedByAi": true,
+      "state": "ringing",
+      "startedAt": "2026-12-10T10:02:00.000Z",
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "answeredAt": null,
+      "endedAt": null,
+      "reason": null,
+      "turns": [],
+      "tools": []
+    },
+    {
+      "attemptId": "att_00000000-0000-4000-8000-000000000004",
+      "caregiverId": "FixtureR_cg_rosa",
+      "firstName": "Rosa",
+      "wave": 1,
+      "rank": 3,
+      "playedByAi": true,
+      "state": "ringing",
+      "startedAt": "2026-12-10T10:02:00.000Z",
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "answeredAt": null,
+      "endedAt": null,
+      "reason": null,
+      "turns": [],
+      "tools": []
+    }
+  ],
+  "pending": null,
+  "partialOffers": [],
+  "followups": [],
+  "callerHears": null,
+  "timeline": [
+    {
+      "eventId": 2,
+      "at": "2026-12-10T10:02:00.000Z",
+      "text": "Lan can't make it to Mrs. Alvarez's 8:00 a.m.–12:00 p.m. shift."
+    },
+    {
+      "eventId": 3,
+      "at": "2026-12-10T10:02:00.000Z",
+      "text": "Checked who can go: 16 can, 8 can't under your rules, 1 needs your OK."
+    },
+    {
+      "eventId": 4,
+      "at": "2026-12-10T10:02:00.000Z",
+      "text": "Calling Minh, Grace and Rosa at once."
+    },
+    {
+      "eventId": 11,
+      "at": "2026-12-10T10:02:00.000Z",
+      "text": "Minh picked up."
+    }
+  ],
+  "receipt": null,
+  "escalation": null,
+  "cancel": null,
+  "optedOut": [],
+  "proposals": [],
+  "flags": [],
+  "lastEventId": 13,
+  "asOf": "2026-12-10T10:02:00.000Z"
+}

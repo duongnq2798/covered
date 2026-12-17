@@ -1,0 +1,295 @@
+/* web/src/board/panels.module.css: every Board panel is a white card on the paper canvas (spec §3.0, §3.5). */
+.panel {
+  display: grid;
+  /* One track that may shrink to the panel, so a long row wraps instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.panel h2,
+.needs > h2 {
+  font-size: var(--step-title);
+}
+.panel h3,
+.receipt h3 {
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+.sub {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.lead {
+  font-size: var(--step-lead);
+}
+
+/* Why these people */
+.ranked,
+.sentences {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+}
+.ranked li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+.rank {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.why {
+  color: var(--muted);
+}
+.called {
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+.sentences li {
+  text-wrap: pretty;
+}
+.more summary {
+  cursor: pointer;
+  font-size: var(--step-small);
+  font-weight: 600;
+  padding-block: var(--space-2);
+}
+.more[open] summary {
+  margin-block-end: var(--space-2);
+}
+
+/* What happened: one rail, the sentence first and its time on the right (spec §3.5 gallery). */
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  text-wrap: pretty;
+}
+.timeline time {
+  justify-self: end;
+  text-align: end;
+  white-space: nowrap;
+  font-size: var(--step-small);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.quoteRow {
+  align-items: start;
+}
+.quote {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--sunken);
+}
+.quote q {
+  font-size: var(--step-lead);
+  color: var(--ink);
+}
+.quote figcaption {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+@media (max-width: 47.99em) {
+  /* em, so text zoom counts: below 48rem a sentence and its time no longer fit side by side, so the time goes under it, full width. */
+  .timeline li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .timeline time {
+    justify-self: start;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
+/* The caller's ticker */
+.ticker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 6rem;
+  padding: var(--space-4) var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--sunken);
+}
+.ticker p {
+  font-size: var(--step-lead);
+}
+
+/* The receipt: the one green-edged card, and only once the booking exists. */
+.receipt {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 2px solid var(--covered);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.receipt h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step-title);
+  color: var(--covered);
+}
+.followups {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+.followups li {
+  display: grid;
+  gap: var(--space-1);
+}
+.followups q {
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* Needs you: only when something needs the scheduler (ruling B9). Red edge = "needs you"; the words say it too. */
+.needs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 2px solid var(--alert);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.needs:empty {
+  display: none;
+}
+/* After a confirmed hold, the card stays to say what happened, but nothing needs you: no red edge, no heading. */
+.needs[data-state="none"] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* Its own heading only: the approval card inside keeps its own colours. */
+.needs > h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--alert);
+}
+/* Only notes to follow up (no hold, no escalation): it still needs you, but nothing here is urgent, so no red (review I3). */
+.needs[data-state="notes"] {
+  border-width: 1px;
+  border-color: var(--line-strong);
+}
+.needs[data-state="notes"] > h2 {
+  color: var(--ink);
+}
+.deadline {
+  font-size: var(--step-lead);
+}
+.notes {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+.proposal {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+.rule {
+  font-size: var(--step-lead);
+  text-wrap: pretty;
+}
+
+/* Technical details: closed by default, last on the Board; the only place for tool names, ids and timings. */
+.technical {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.technical summary {
+  cursor: pointer;
+  padding: var(--space-4) var(--space-6);
+  font-weight: 600;
+}
+.technicalBody {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0 var(--space-6) var(--space-6);
+  font-size: var(--step-small);
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-5);
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.techLane {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+}
+.chips li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+}
+.chips li[data-ok="false"] {
+  border-color: var(--alert);
+}
+@media (max-width: 22em) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+
+/* The cards keep a phone's width for words; wider screens get room to breathe. */
+@media (min-width: 40rem) {
+  .panel,
+  .receipt,
+  .needs:not([data-state="none"]) {
+    padding: var(--space-6);
+  }
+}
+/* em, so text zoom counts: at 200 % on a small phone, the frames give their width back to the words. */
+@media (max-width: 22em) {
+  .panel,
+  .receipt,
+  .needs:not([data-state="none"]) {
+    padding: var(--space-3);
+  }
+}

@@ -1,0 +1,160 @@
+.strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+}
+.track {
+  position: relative;
+  height: 3.25rem;
+  border-bottom: 1px solid var(--line-strong);
+  container-type: inline-size;
+}
+/* Hour labels never collide: every other hour on a narrow strip, every third on a very narrow one (screens, Task 17). */
+@container (max-width: 40rem) {
+  .tick:nth-child(even) {
+    visibility: hidden;
+  }
+}
+@container (max-width: 24rem) {
+  .tick:not(:nth-child(3n + 1)) {
+    visibility: hidden;
+  }
+}
+.bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+.compact .track {
+  height: 2.5rem;
+}
+.tick {
+  position: absolute;
+  bottom: -1.25rem;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step-caption);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tick[data-first] {
+  transform: none;
+}
+.tick[data-last] {
+  transform: translateX(-100%);
+}
+.block,
+.swatch {
+  border-radius: var(--radius-chip);
+}
+.block {
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: min(var(--space-3), 0.5em);
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--step-small);
+  white-space: nowrap;
+}
+.blockLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.swatch {
+  display: inline-block;
+  width: 2rem;
+  height: 1rem;
+  flex: none;
+}
+[data-roster-state="scheduled"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+[data-roster-state="open"],
+[data-roster-state="dialing"] {
+  background: var(--surface);
+  border: 2px dashed var(--ink);
+  color: var(--ink);
+}
+[data-roster-state="partial"] {
+  background: var(--surface);
+  border: 2px dashed var(--ink);
+  color: var(--ink);
+}
+[data-roster-state="pending"] {
+  background: var(--surface);
+  border: 2px solid var(--covered);
+  color: var(--covered);
+}
+[data-roster-state="covered"] {
+  background: var(--covered);
+  color: var(--on-covered);
+}
+[data-roster-state="escalated"] {
+  background: var(--surface);
+  border: 2px solid var(--alert);
+  color: var(--alert);
+}
+[data-roster-state="cancelled"] {
+  background: var(--sunken);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.hatch {
+  position: absolute;
+  top: var(--space-2);
+  bottom: var(--space-2);
+  border-radius: var(--radius-chip);
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 7px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.word[data-tone="covered"] {
+  color: var(--covered);
+}
+.word[data-tone="open"] {
+  color: var(--ink);
+}
+.word[data-tone="escalated"] {
+  color: var(--alert);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  list-style: none;
+  font-size: var(--step-small);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.legend svg {
+  color: var(--muted);
+}
+/* Reduced motion: nothing moves. When the state changes the new block and word are remounted and fade in
+   by opacity over 120 ms; their colour, glyph and word change at once, so no information is removed. */
+@media (prefers-reduced-motion: reduce) {
+  .block[data-state],
+  .word[data-state] {
+    animation: roster-fade-in var(--dur-reduced) linear;
+  }
+}
+@keyframes roster-fade-in {
+  from {
+    opacity: 0;
+  }
+}

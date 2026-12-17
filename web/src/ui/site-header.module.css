@@ -1,0 +1,68 @@
+.header {
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  min-height: 3.5rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: var(--step-lead);
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  list-style: none;
+  font-size: var(--step-small);
+}
+.nav a {
+  display: inline-block;
+  text-decoration: none;
+  padding-block: var(--space-3);
+}
+.nav a:hover {
+  text-decoration: underline;
+}
+/* The account chip and an invisible copy of its signed-out label share one cell, so the slot is the same width whether the
+   chip is checking, signed out, signed in, or not loaded yet (a page's loading frame): the nav never moves. */
+.account {
+  min-inline-size: 7.5rem;
+  display: grid;
+  justify-items: end;
+  align-items: center;
+}
+.account > * {
+  grid-area: 1 / 1;
+}
+.sizer {
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: var(--step-small);
+}
+@media (max-width: 30rem) {
+  /* A 390 px phone keeps the brand, the two links and the staff sign-in on one line (review Minor c). */
+  .row {
+    column-gap: var(--space-3);
+  }
+  .nav ul {
+    column-gap: var(--space-3);
+  }
+  .hideNarrow {
+    display: none;
+  }
+  /* On a phone a signed-in chip is the avatar alone (44 px); the slot still holds the signed-out label's width. */
+  .account {
+    min-inline-size: 2.75rem;
+  }
+}

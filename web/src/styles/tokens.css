@@ -1,0 +1,84 @@
+/* Covered design tokens. The only file in web/src that may hold a colour value (web/test/tokens.test.ts). */
+:root {
+  /* Brand (spec 2b §3.0, ruling 15: writesonic's direction; the accent is darkened so a white label passes AA) */
+  --ink: #0F1B2D;
+  --paper: #FAF8F3;
+  --covered: #0E6B50;
+  --sunrise: #C2410C; /* the one accent: primary buttons, headline second lines, step pills; text only on paper, white or the band */
+  --alert: #C42B3B;
+
+  /* Light surfaces and their text */
+  --surface: #FFFFFF;
+  --sunken: #F1EDE4;
+  --sunrise-wash: #FFF1E6; /* alternate sections */
+  --sunrise-wash-deep: #FFE8D6; /* the frame band once the shift is covered (ruling B19): never --sunrise text */
+  --muted: #4F5B6B;
+  --line: #E4DED2; /* decorative, about 1.3:1 on purpose */
+  --line-strong: #7D8794; /* control borders, at least 3:1 */
+  --focus: #0F1B2D;
+
+  /* Decoration only: fills and strokes that carry no text, or --on-spark text. Never white on it (3.05:1). */
+  --spark: #F26B1D;
+
+  /* The one dark band: the proof number and the limits (spec §3.0) */
+  --ember: #3A1206;
+  --on-ember: #FFFFFF;
+  --ember-accent: #FF8A4C; /* accent text and the focus ring on --ember */
+  --on-ember-muted: #F0CDB9;
+  --ember-line: #5C2614; /* decorative */
+
+  /* Text on filled controls */
+  --on-ink: #FAF8F3;
+  --on-covered: #FAF8F3;
+  --on-alert: #FFFFFF;
+  --on-sunrise: #FFFFFF;
+  --on-spark: #0F1B2D;
+
+  /* Type: Geist for the product, Instrument Serif italic for people, Geist Mono for the machine */
+  --font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
+  --font-serif: "Instrument Serif", "Instrument Serif Fallback", Georgia, serif;
+  --step-caption: 0.75rem;
+  --step-small: 0.875rem;
+  --step-body: clamp(1rem, 0.96rem + 0.18vw, 1.0625rem);
+  --step-lead: clamp(1.125rem, 1.04rem + 0.4vw, 1.3125rem);
+  --step-title: clamp(1.25rem, 1.12rem + 0.6vw, 1.625rem);
+  --step-h2: clamp(1.75rem, 1.38rem + 1.6vw, 2.75rem);
+  --step-h1: clamp(2.5rem, 1.55rem + 4.1vw, 5rem);
+  --step-display: clamp(3rem, 1.75rem + 5.6vw, 7rem);
+
+  /* Space (4 px base), radii, layout */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+  --space-9: 3rem;
+  --space-10: 4rem;
+  --space-11: 5rem;
+  --space-12: 6rem;
+  --radius-chip: 0.5rem;
+  --radius-card: 1rem;
+  --radius-pill: 999px;
+  --frame: 76rem;
+
+  /* Motion (mirrors web/src/motion.ts; the test keeps them equal) */
+  --dur-instant: 90ms;
+  --dur-quick: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --dur-story: 720ms;
+  --dur-snap: 1200ms;
+  --dur-reduced: 120ms;
+  --dur-hold: 600ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-sine: cubic-bezier(0.37, 0, 0.63, 1);
+  --dur-spring: 442ms;
+  --dur-settle: 600ms;
+  --dur-ring: 250ms;
+  --dur-breathe: 1600ms;
+  --ease-spring: linear(0, 0.055, 0.178, 0.321, 0.469, 0.602, 0.714, 0.804, 0.871, 0.921, 0.957, 0.981, 0.995, 1.004, 1.009, 1.01, 1.01, 1.009, 1.008, 1.006, 1.005, 1.003, 1.002, 1.002, 1);
+}

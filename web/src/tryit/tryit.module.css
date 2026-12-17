@@ -1,0 +1,471 @@
+.card {
+  display: grid;
+  gap: var(--space-5);
+  justify-items: start;
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.card h1 {
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.lead {
+  margin: 0;
+  font-size: var(--step-lead);
+  letter-spacing: -0.01em;
+}
+.fine {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+.start {
+  min-height: 2.75rem;
+}
+.notice {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border-radius: var(--radius-chip);
+  background: var(--sunken);
+}
+.notice p {
+  margin: 0;
+}
+@media (max-width: 39.99rem) {
+  .card {
+    padding: var(--space-5);
+  }
+}
+
+/* /try/:runId: Minh's phone beside the live Board (spec §4, §4.1) */
+.run {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4) var(--space-10);
+  display: grid;
+  gap: var(--space-5);
+}
+.runHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.runNote {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+/* Below 1024 px: one side at a time, the phone first. */
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+.tab {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab[aria-selected="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.phoneCol,
+.boardCol {
+  min-width: 0;
+}
+.phoneCol[hidden],
+.boardCol[hidden] {
+  display: none;
+}
+/* The Board brings its own frame; inside its column it takes the column's width. */
+.boardCol > div {
+  padding-inline: 0;
+  padding-block-start: 0;
+}
+@media (min-width: 40rem) {
+  .run { padding-inline: var(--space-6); }
+}
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: minmax(20rem, 26.25rem) minmax(0, 1fr);
+    column-gap: var(--space-8);
+  }
+  /* The phone stays in view while the Board scrolls beside it. */
+  .phoneCol {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+/* 1024–1439 px: beside the phone, the Board's column is too narrow for its own two columns, so it keeps one (its
+   reading order is the DOM's either way). The id outranks the Board's own wide-grid selectors. */
+@media (min-width: 64rem) and (max-width: 89.99rem) {
+  :global(#try-panel-board) > div {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "shift" "needs" "main" "side" "why" "tech";
+  }
+}
+
+/* The phone */
+.phone {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-card) * 1.75);
+  background: var(--surface);
+}
+.phoneTop {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.phoneHeading {
+  margin: 0;
+  font-size: var(--step-title);
+  letter-spacing: -0.02em;
+}
+.phoneWho {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+.watchOnly {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4);
+  border-radius: var(--radius-chip);
+  background: var(--sunken);
+}
+.watchOnly p {
+  margin: 0;
+}
+.phoneState {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.phoneLine {
+  margin: 0;
+  font-size: var(--step-lead);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ringing {
+  justify-items: center;
+  text-align: center;
+  padding-block: var(--space-6);
+}
+.ringGlyph {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-pill);
+  background: var(--sunrise-wash);
+  color: var(--sunrise);
+}
+.ringLeft {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step-small);
+  font-variant-numeric: tabular-nums;
+}
+.answer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 12rem;
+  min-height: 3.5rem;
+  padding: var(--space-3) var(--space-7);
+  border: 1px solid var(--covered);
+  border-radius: var(--radius-pill);
+  background: var(--covered);
+  color: var(--on-covered);
+  font: inherit;
+  font-size: var(--step-lead);
+  font-weight: 600;
+  cursor: pointer;
+}
+.answer:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+/* The Board's ringing glyph, the same motion (people.module.css): 2 Hz, only while it rings, never under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ringGlyph[data-state="ringing"] > svg { animation: ring var(--dur-ring) var(--ease-in-out-sine) infinite alternate; transform-origin: 50% 30%; }
+}
+@keyframes ring { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+
+/* The chat: Covered on the left, Minh (you) on the right. */
+.chat {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 26rem;
+  overflow-y: auto;
+  padding: var(--space-1);
+  overscroll-behavior: contain;
+}
+.bubbleRow {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  max-width: 88%;
+}
+.bubbleRow[data-side="person"] {
+  justify-self: end;
+  justify-items: end;
+}
+.bubbleWho {
+  color: var(--muted);
+  font-size: var(--step-caption);
+  font-weight: 600;
+}
+.bubble {
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-card) var(--radius-card) var(--radius-card) var(--space-1);
+  background: var(--sunken);
+  overflow-wrap: anywhere;
+}
+.bubble[data-speaker="person"] {
+  border-radius: var(--radius-card) var(--radius-card) var(--space-1) var(--radius-card);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.talking {
+  display: grid;
+  gap: var(--space-4);
+}
+.coach {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-chip);
+  background: var(--sunrise-wash);
+  font-size: var(--step-small);
+}
+.coach svg {
+  flex: none;
+  color: var(--sunrise);
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.quickReply {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.quickReply:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.quickReply:disabled,
+.send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.reply {
+  display: grid;
+  gap: var(--space-2);
+}
+.replyLabel {
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.replyRow {
+  display: flex;
+  gap: var(--space-2);
+}
+.replyInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.replyInput[aria-invalid="true"] {
+  border-color: var(--alert);
+}
+.send {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-5);
+  border: 1px solid var(--sunrise);
+  border-radius: var(--radius-pill);
+  background: var(--sunrise);
+  color: var(--on-sunrise);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.counter {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--step-caption);
+  font-variant-numeric: tabular-nums;
+}
+.counter[data-over] {
+  color: var(--alert);
+  font-weight: 600;
+}
+.refusal {
+  margin: 0;
+  color: var(--alert);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.hangUp {
+  justify-self: start;
+}
+@media (max-width: 39.99rem) {
+  .phone {
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+  }
+}
+
+/* /r/:runId: the receipt */
+.receiptSection {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-6);
+}
+.receiptSection h2 {
+  margin: 0;
+}
+.receiptSection p {
+  margin: 0;
+}
+.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+.stepTime {
+  color: var(--muted);
+  font-size: var(--step-small);
+  white-space: nowrap;
+}
+.receiptChat {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.choices[hidden] {
+  display: none;
+}
+/* The server marks /try with data-try-phone when phone mode is on: lay the choice out on the first paint (no layout shift). */
+:global(html[data-try-phone]) .choices[hidden] {
+  display: flex;
+}
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.choice,
+.consent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+}
+.consent {
+  align-items: flex-start;
+  padding-top: var(--space-2);
+}
+.choice input,
+.consent input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  flex: none;
+  accent-color: var(--sunrise);
+}
+.form {
+  display: grid;
+  gap: var(--space-4);
+  justify-self: stretch;
+}
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+.fieldLabel {
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.input {
+  min-height: 2.75rem;
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}

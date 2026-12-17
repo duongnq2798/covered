@@ -1,0 +1,22 @@
+/* Tone repeats the state word beside it; it never carries meaning alone. */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: var(--step-body);
+  line-height: 1;
+  background: var(--sunken);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+.avatar[data-size="sm"] { inline-size: 1.75rem; block-size: 1.75rem; font-size: var(--step-small); }
+.avatar[data-size="lg"] { inline-size: 3.25rem; block-size: 3.25rem; font-size: var(--step-lead); }
+/* Ruling B16: no amber. Live is a solid ink edge, waiting a dashed one; green and red are the only state colours. */
+.avatar[data-tone="live"] { background: var(--surface); border: 2px solid var(--ink); }
+.avatar[data-tone="good"] { background: var(--covered); color: var(--on-covered); border-color: var(--covered); }
+.avatar[data-tone="bad"] { background: var(--alert); color: var(--on-alert); border-color: var(--alert); }
+.avatar[data-tone="wait"] { background: var(--surface); border: 2px dashed var(--ink); }

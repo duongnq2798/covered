@@ -1,0 +1,51 @@
+.skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+.bar {
+  height: 1rem;
+  border-radius: var(--radius-chip);
+  background: var(--sunken);
+}
+.bar:nth-child(3n + 2) {
+  width: 80%;
+}
+.bar:nth-child(3n) {
+  width: 55%;
+}
+/* Reduced motion: the bars simply do not breathe; the label and the shape still say "loading". */
+@media (prefers-reduced-motion: no-preference) {
+  .bar[data-state="loading"] {
+    animation: breathe var(--dur-breathe) var(--ease-in-out-sine) infinite alternate;
+  }
+}
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+.empty,
+.error {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-7);
+  border-radius: var(--radius-card);
+}
+.empty {
+  border: 1.5px dashed var(--line-strong);
+}
+.empty > svg {
+  color: var(--muted);
+}
+.error {
+  border: 1.5px solid var(--alert);
+  background: var(--surface);
+}
+.error h2 {
+  font-size: var(--step-title);
+}
+.code {
+  font-size: var(--step-small);
+  color: var(--muted);
+}

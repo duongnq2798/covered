@@ -1,0 +1,36 @@
+/* web/src/ui/crossfade-word.module.css: green and red are the only state colours; orange never is (ruling B16). */
+.word {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center; /* a word shorter than the reserved width sits in the middle of its pill */
+  min-block-size: 1.75rem;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--step-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* From 125 % text on a phone (20em or narrower) a long word may wrap rather than push its row sideways (WCAG 1.4.4).
+   The invisible copies wrap too, so the pill's height is still that of its tallest word, fixed from the first frame. */
+@media (max-width: 20em) {
+  .word { white-space: normal; }
+}
+.word[data-tone="live"] { border-color: var(--ink); }
+.word[data-tone="wait"] { border-style: dashed; border-color: var(--ink); }
+.word[data-tone="good"] { background: var(--covered); border-color: var(--covered); color: var(--on-covered); }
+.word[data-tone="bad"] { border-color: var(--alert); color: var(--alert); }
+/* Settled people read in the secondary text colour, never faded (spec §3.3). */
+.word[data-tone="quiet"] { color: var(--muted); }
+.now, .before, .sizer { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: var(--space-1); }
+/* Invisible copies of every word this pill will show: they hold its width, so a new word never moves it. */
+.sizer { visibility: hidden; }
+.now[data-state="changed"] { animation: word-in var(--dur-base) linear both; }
+.before[data-state="leaving"] { animation: word-out var(--dur-base) linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .now[data-state="changed"], .before[data-state="leaving"] { animation-duration: var(--dur-reduced); }
+}
+@keyframes word-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes word-out { from { opacity: 1; } to { opacity: 0; } }

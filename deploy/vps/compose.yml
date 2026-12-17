@@ -1,0 +1,55 @@
+# Covered on the owner's VPS (2026-12-12). Its own compose project, network and volumes: nothing here touches
+# the other services on this machine. Secrets live in .env (written by the owner, mode 600), never in this file.
+name: covered
+
+services:
+  app:
+    build:
+      context: ./src
+      args:
+        GIT_SHA: "83b4107"
+    image: covered:83b4107
+    container_name: covered-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8080"
+      DB_PATH: /data/covered.db
+      LOG_LEVEL: info
+      AGENCY_NAME: Northfield Home Care
+      AGENCY_TZ: America/New_York
+      DEMO_SANDBOX_ID: demo
+      PUBLIC_BASE_URL: https://77-216-230-5.sslip.io
+    volumes:
+      - covered_data:/data
+    expose:
+      - "8080"
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: covered-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    mem_limit: 128m
+    cpus: 0.5
+
+volumes:
+  covered_data:
+  caddy_data:
+  caddy_config:

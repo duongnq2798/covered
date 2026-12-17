@@ -1,0 +1,5 @@
+# HTTPS for Covered: Caddy gets a Let's Encrypt certificate for this name and forwards everything,
+# WebSockets included, to the app. One proxy hop, which is what the server trusts (src/server.ts).
+77-216-230-5.sslip.io {
+	reverse_proxy app:8080
+}

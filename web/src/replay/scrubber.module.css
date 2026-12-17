@@ -1,0 +1,71 @@
+.bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+.toggle {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+  cursor: pointer;
+}
+.track {
+  position: relative;
+  display: grid;
+}
+.track input {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--ink);
+}
+.marks {
+  position: relative;
+  min-height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step-caption);
+  color: var(--muted);
+}
+.marks {
+  overflow: hidden;
+}
+.marks li {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marks li[data-anchor="centre"] {
+  transform: translateX(-50%);
+}
+.readout {
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  font-size: var(--step-small);
+}
+.clock {
+  color: var(--muted);
+}
+
+/* Text zoom (WCAG 1.4.4): the controls are rem-sized, so a larger root font size must not widen the page. In em, so the
+   query follows the zoom: where the readout no longer fits beside the slider it drops to its own row. */
+@media (max-width: 22em) {
+  .bar {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .readout {
+    grid-column: 1 / -1;
+    justify-items: start;
+  }
+}

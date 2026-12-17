@@ -1,0 +1,29 @@
+.timer {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+.label {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.value {
+  font-size: var(--step-h2);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.compact .value {
+  font-size: var(--step-title);
+}
+.timer[data-frozen="true"][data-status="FILLED"] .value {
+  color: var(--covered);
+}
+.value::after {
+  content: " " attr(data-unit);
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  letter-spacing: 0;
+  color: var(--muted);
+}

@@ -1,0 +1,777 @@
+/* The §3.4 loop on the light canvas (spec §3.0). Colours from tokens only; motion: none here. */
+.section {
+  padding-block: var(--space-10);
+}
+@media (min-width: 64rem) {
+  .section {
+    padding-block: var(--space-11);
+  }
+}
+.wash {
+  background: var(--sunrise-wash);
+}
+.head {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  max-width: 46rem;
+  margin-block-end: var(--space-7);
+}
+.lead {
+  font-size: var(--step-lead);
+  color: var(--muted);
+  max-width: 40rem;
+}
+:global(.ember) .lead {
+  color: var(--on-ember-muted);
+}
+.quiet {
+  color: var(--muted);
+}
+.reason {
+  display: block;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+/* Cards: white, 16 px, a hairline (spec §3.0). */
+.card {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+}
+/* One column on phones, never wider than the screen (a 200 % text zoom at 320 px included). */
+.split,
+.calls,
+.tells,
+.built,
+.limits {
+  grid-template-columns: minmax(0, 1fr);
+}
+.split {
+  display: grid;
+  gap: var(--space-5);
+}
+@media (min-width: 64rem) {
+  .split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+/* Loop intro: one line, four numbered stops (spec §3.4 item 1): a compact strip, each step a rule, a title and one line. */
+.loop {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+}
+@media (min-width: 48rem) {
+  .loop {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .loop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.loop > li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding-block-start: var(--space-4);
+  border-block-start: 2px solid var(--sunrise);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+/* Stop 01 is where most phone lines stop: its rule and number are ink. */
+.loop > li:first-child {
+  border-block-start-color: var(--ink);
+}
+.loop > li > p {
+  color: var(--muted);
+}
+.loop a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--step-title);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+/* The title sits beside its number and wraps inside itself; only at a very large text size does it drop under it. */
+.loop a strong {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+.loop a:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.stop {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--sunrise);
+  color: var(--on-sunrise);
+  font-size: var(--step-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.stop[data-first="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+/* 01 Hears */
+/* What Covered wrote down: one row of four facts on a wide screen, a list on a phone. */
+.recorded {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: 0;
+}
+.recorded > div {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+}
+@media (min-width: 64rem) {
+  .recorded {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .recorded > div {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+}
+.recorded dt {
+  color: var(--muted);
+}
+.recorded dd {
+  margin: 0;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The hours on their own line: a clock time keeps its no-break spaces, so it never shares a line it cannot fit. */
+.hours {
+  display: block;
+  font-weight: 400;
+}
+/* 02 Chooses */
+.people,
+.lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.people li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+.card h3 + .lines {
+  margin-block-end: var(--space-3);
+}
+.proposal {
+  padding-inline-start: var(--space-4);
+  border-left: 3px solid var(--line-strong);
+}
+
+/* 03 Calls */
+.calls {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+@media (min-width: 64rem) {
+  .calls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+}
+.words {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.word {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 1.75rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+/* Green and red are the only state colours; orange never is (spec §3.0, ruling B16). */
+.word[data-tone="live"] {
+  border-color: var(--ink);
+}
+.word[data-tone="wait"] {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+.word[data-tone="good"] {
+  background: var(--covered);
+  border-color: var(--covered);
+  color: var(--on-covered);
+}
+.word[data-tone="bad"] {
+  border-color: var(--alert);
+  color: var(--alert);
+}
+.word[data-tone="quiet"] {
+  color: var(--muted);
+}
+/* The whole call at the reading measure, centred under the three call cards (review Minor 14). */
+.transcript {
+  max-width: 52rem;
+  inline-size: 100%;
+  margin-inline: auto;
+}
+.turns {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.turns li {
+  display: grid;
+  gap: var(--space-1);
+}
+.turns li[data-speaker="person"] {
+  padding-inline-start: var(--space-4);
+  border-inline-start: 3px solid var(--covered);
+  font-size: var(--step-lead);
+}
+.who {
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+/* A person's decisive words on their call card: Instrument Serif runs small beside Geist, so it is set a step up. */
+.quote {
+  quotes: "\201C" "\201D";
+  padding-inline-start: var(--space-3);
+  border-inline-start: 3px solid var(--line-strong);
+}
+.quote :global(.voice-human) {
+  font-size: 1.2em;
+  line-height: 1.3;
+}
+.cut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+/* 04 Books and tells */
+.tells {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 64rem) {
+  .tells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.tells h3 {
+  font-size: var(--step-body);
+}
+
+/* The ember proof band: one big number (spec §3.0). */
+.source {
+  justify-self: start;
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--on-ember-muted);
+  border-radius: var(--radius-pill);
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--on-ember-muted);
+}
+.big {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-5);
+}
+.big span {
+  font-size: var(--step-lead);
+  color: var(--on-ember-muted);
+}
+.big strong {
+  /* Capped by the viewport too, so a 200 % text zoom on a phone still fits "seconds" on one line. */
+  font-size: min(clamp(3rem, 2rem + 4vw, 5.5rem), 16vw);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.clock {
+  margin-block: calc(-1 * var(--space-3)) var(--space-5);
+  font-size: var(--step-small);
+  color: var(--on-ember-muted);
+}
+.facts {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+  font-size: var(--step-lead);
+}
+.facts li {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--ember-accent);
+}
+
+/* Why Covered: a real table; stacked on phones, keeping its roles. */
+.compare {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  margin-block-start: var(--space-3);
+}
+/* Says what the ticks mean and what the run is, beside the table, so the two never contradict (review round 1). */
+.compare caption {
+  caption-side: top;
+  text-align: start;
+  padding-block-end: var(--space-3);
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.compare th,
+.compare td {
+  padding: var(--space-4);
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--line);
+}
+.compare tbody tr:last-child > * {
+  border-block-end: 0;
+}
+.compare thead th {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.compare tbody th {
+  font-weight: 600;
+}
+.compare td {
+  color: var(--muted);
+}
+/* Spec §3.5 gallery: Covered's column is filled, and raised: it stands a step above the table's top edge. */
+.compare td[data-ours] svg {
+  vertical-align: -0.15em;
+  margin-inline-end: var(--space-2);
+}
+.compare [data-ours] {
+  background: var(--sunrise);
+  color: var(--on-sunrise);
+  font-weight: 600;
+  position: relative;
+  border-block-end-color: var(--sunrise);
+}
+.compare thead [data-ours] {
+  color: var(--on-sunrise);
+  font-size: var(--step-body);
+  border-start-start-radius: var(--radius-card);
+  border-start-end-radius: var(--radius-card);
+  box-shadow: 0 calc(-1 * var(--space-3)) 0 0 var(--sunrise);
+}
+.compare tbody tr:last-child [data-ours] {
+  box-shadow: 0 var(--space-3) 0 0 var(--sunrise);
+  border-end-start-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-card);
+}
+@media (max-width: 47.99rem) {
+  .compare thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .compare tbody,
+  .compare tr,
+  .compare th,
+  .compare td {
+    display: block;
+  }
+  .compare tr {
+    border-block-end: 1px solid var(--line);
+  }
+  .compare tbody tr:last-child {
+    border-block-end: 0;
+  }
+  .compare th,
+  .compare td {
+    border-block-end: 0;
+    padding-block: var(--space-2);
+  }
+  .compare tbody th {
+    padding-block-start: var(--space-4);
+  }
+  /* Drawn for sight only: the empty alt text keeps a screen reader from saying the column name twice. */
+  .compare td::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    font-size: var(--step-small);
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .compare td[data-ours] {
+    margin: var(--space-1) var(--space-3) var(--space-4);
+    border-radius: var(--radius-chip);
+  }
+  .compare td[data-ours]::before {
+    color: var(--on-sunrise);
+  }
+  .compare tbody tr:last-child [data-ours] {
+    box-shadow: none;
+  }
+}
+
+/* Built for */
+.built {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+@media (min-width: 48rem) {
+  .built {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 80rem) {
+  .built {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The ember limits band */
+.limits {
+  display: grid;
+  gap: var(--space-8);
+}
+@media (min-width: 64rem) {
+  .limits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-7);
+  }
+}
+.limits > div {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+.limits h3 {
+  font-size: var(--step-title);
+}
+.limits ul {
+  display: grid;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-5);
+}
+.limits .lead {
+  font-size: var(--step-body);
+}
+/* Spec §3.5 gallery: equal rows, each with a cross in ink. Ink on a white disc: bare ink on the ember band would not read,
+   and red is kept for "needs you". */
+.limits .wont {
+  list-style: none;
+  padding: 0;
+}
+.wont {
+  grid-auto-rows: 1fr;
+}
+.wont li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--ember-line);
+}
+.cross {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--on-ember);
+  color: var(--ink);
+}
+.limits a {
+  color: var(--on-ember);
+}
+.path {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.path li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+}
+.path li > details {
+  grid-column: 2;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.path strong {
+  display: block;
+}
+.path svg {
+  color: var(--on-ember);
+  margin-block-start: 0.3em;
+}
+.evidence {
+  display: block;
+  font-size: var(--step-small);
+  color: var(--on-ember-muted);
+}
+
+/* Closing call to action */
+.closing .head {
+  justify-items: center;
+  text-align: center;
+  margin-inline: auto;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.actions > span {
+  display: grid;
+  justify-items: center;
+}
+@media (max-width: 39.99rem) {
+  .actions {
+    display: grid;
+  }
+}
+
+/* The morning: one photo, the run's cards floating over its quiet side (owner ruling 2026-12-12). No motion. */
+.morning {
+  padding-block-start: var(--space-9);
+}
+.photoFigure {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.photo {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1600 / 1066;
+  object-fit: cover;
+  border-radius: calc(var(--radius-card) * 1.5);
+  background: var(--sunken);
+}
+.floats {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.float {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-card) * 1.1);
+  background: var(--surface);
+  color: var(--ink);
+}
+.floatKey {
+  font-size: var(--step-caption);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.floatTitle {
+  font-weight: 600;
+  font-size: var(--step-title);
+  line-height: 1.25;
+}
+.floatCovered {
+  color: var(--covered);
+}
+.floatSub {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.floatPeople {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-1) 0 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.floatPeople li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-inline-size: 0;
+}
+.floatWord {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--step-small);
+  color: var(--muted);
+  text-align: end;
+}
+.floatPeople li[data-tone="good"] .floatWord {
+  color: var(--covered);
+  font-weight: 600;
+}
+.photoCaption {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+/* From a tablet up, the cards float over the photo's right side, where the wall is quiet. */
+@media (min-width: 48rem) {
+  .photoFigure {
+    position: relative;
+  }
+  .floats {
+    position: absolute;
+    inset-block-start: var(--space-7);
+    inset-inline-end: var(--space-7);
+    inline-size: min(24rem, 44%);
+  }
+  .float {
+    border-color: color-mix(in srgb, var(--surface) 70%, transparent);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 1.25rem 2.5rem -1.25rem color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+}
+
+/* Built for: the four role cards beside a mosaic of role photos. */
+.builtSplit {
+  display: grid;
+  gap: var(--space-8);
+}
+@media (min-width: 64rem) {
+  .builtSplit {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .builtSplit .built {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.mosaic {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.mosaicGrid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.tile {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-inline-size: 0;
+}
+.tile img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+  background: var(--sunken);
+}
+/* On phones the role sits under its photo, where a 200 % text size can wrap it. */
+.tileRole {
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+/* From a tablet up: three across, the middle column lower, the role a pill on the photo. */
+@media (min-width: 40rem) {
+  .mosaicGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tile {
+    position: relative;
+  }
+  .tile:nth-child(3n + 2) {
+    transform: translateY(var(--space-6));
+  }
+  .tileRole {
+    position: absolute;
+    inset-inline-start: var(--space-2);
+    inset-block-end: var(--space-2);
+    max-inline-size: calc(100% - var(--space-4));
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    font-size: var(--step-caption);
+  }
+  .mosaic .photoCaption {
+    margin-block-start: var(--space-6);
+  }
+}

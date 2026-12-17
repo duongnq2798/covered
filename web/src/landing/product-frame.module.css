@@ -1,0 +1,171 @@
+/* web/src/landing/product-frame.module.css: colours from tokens; motion = transform and opacity, keyed to data-*. */
+.band {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "source" "window" "tabs";
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--sunrise-wash);
+  isolation: isolate;
+  overflow: clip;
+}
+@media (min-width: 40rem) {
+  /* The band's header: what the data is on the left, the phase tabs on the right, one row above the window. */
+  .band { grid-template-areas: "header" "window"; gap: var(--space-4); padding: var(--space-5) var(--space-6) var(--space-6); }
+}
+@media (min-width: 48rem) {
+  .band { padding: var(--space-5) var(--space-8) var(--space-8); }
+}
+/* The warming (spec §3.3, ruling B19): a deeper wash faded in once, by opacity. It replaces the old dark-to-dawn sky. Under
+   reduced motion it is always the 120 ms crossfade; the slow 720 ms warming is for motion only (Global Constraints). */
+.warmth { position: absolute; inset: 0; z-index: -1; background: var(--sunrise-wash-deep); opacity: 0; transition: opacity var(--dur-reduced) linear; }
+.band[data-warm="on"] .warmth { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .band[data-warm-motion="slow"] .warmth { transition-duration: var(--dur-story); transition-timing-function: var(--ease-in-out-sine); }
+}
+/* On a phone the header dissolves into the band's grid: the label on top, the tabs under the window, beside the slider. */
+.header { display: contents; }
+.source { grid-area: source; justify-self: start; font-size: var(--step-small); font-weight: 600; color: var(--ink); }
+.tabs { grid-area: tabs; min-inline-size: 0; }
+@media (min-width: 40rem) {
+  .header { grid-area: header; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4); }
+}
+.window {
+  grid-area: window;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.shift { display: grid; align-content: start; gap: var(--space-2); justify-items: start; }
+/* The eyebrow only where there is room; on a phone the name and hours already say it is a shift (and the region is named). */
+.shift .eyebrow { display: none; }
+@media (min-width: 40rem) {
+  .shift .eyebrow { display: inline-flex; }
+}
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.title { font-size: var(--step-title); line-height: 1.2; letter-spacing: -0.02em; }
+.hours { display: block; font-size: var(--step-body); font-weight: 500; letter-spacing: normal; }
+/* The dot joins name and hours for words (the h2's text) only; drawn, the hours have their own line. */
+.dot { display: none; }
+.who { color: var(--muted); }
+.people { list-style: none; padding: 0; display: grid; gap: var(--space-3); }
+.person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "avatar name" "avatar pill";
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.person > :first-child { grid-area: avatar; }
+@media (min-width: 30rem) {
+  /* The word's column is as wide as the widest word any row will show (each pill reserves its own): it never moves. */
+  .person { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "avatar name pill"; padding-inline: var(--space-4); }
+}
+.person[data-state="covered"] { border-color: var(--covered); }
+.name { grid-area: name; display: grid; min-inline-size: 0; }
+.reason { font-size: var(--step-small); color: var(--muted); text-wrap: pretty; }
+.pill { grid-area: pill; justify-self: start; }
+.nobody { color: var(--muted); }
+.caller {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  align-self: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.callerText { display: grid; min-inline-size: 0; }
+.callerName { font-size: var(--step-lead); }
+.line { font-size: var(--step-small); color: var(--muted); }
+/* Reserved before Covered's words to Lan arrive, so their arrival moves nothing. */
+.hears { grid-column: 1 / -1; min-block-size: 5.25rem; display: grid; align-content: start; gap: var(--space-1); }
+.hears q { text-wrap: pretty; }
+.hearsLabel { font-size: var(--step-small); color: var(--muted); }
+/* The stamp: one footer line of the window, its height kept from the first frame (CLS 0). */
+.stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: var(--space-1) var(--space-4);
+  min-block-size: 5.75rem;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+.stamp strong { font-size: var(--step-title); line-height: 1.2; color: var(--covered); }
+.stamp span { font-size: var(--step-small); color: var(--muted); }
+@media (min-width: 40rem) {
+  /* Room for the title and the longest planned line ("Next: Covered lets the family (Sofia) know and calls Lan back.") on two lines. */
+  .stamp { min-block-size: 4.25rem; }
+}
+@media (min-width: 48rem) {
+  /* Wide: Lan's card takes the window's top-right cell and hangs over its edge; the rows and the stamp use the full width. */
+  .window {
+    grid-template-columns: minmax(0, 1fr) min(20rem, 42%);
+    grid-template-areas: "shift caller" "people people" "stamp stamp";
+    column-gap: var(--space-6);
+    padding: var(--space-6);
+  }
+  .shift { grid-area: shift; }
+  .people { grid-area: people; }
+  .stamp { grid-area: stamp; }
+  .caller { grid-area: caller; margin-inline-end: calc(-1 * (var(--space-6) + var(--space-5))); }
+  .hears { min-block-size: 5.25rem; }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  /* Lan's card is narrowest at a tablet width: the callback's own line ("Good news: ...") takes a third line there. */
+  .hears { min-block-size: 6.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A ringing phone's glyph rocks ±8° at 2 Hz (spec §3.3); a paused run pauses it. */
+  .person[data-state="ringing"] .pill [data-state] > svg { animation: ring var(--dur-ring) var(--ease-in-out-sine) infinite alternate; transform-origin: 50% 30%; }
+  .band[data-playing="false"] .person[data-state="ringing"] .pill [data-state] > svg { animation-play-state: paused; }
+  /* The yes that covers the shift settles: up over --dur-quick, then the spring back (scale 1, then 1.02, then 1). */
+  .person[data-state="covered"] { animation: settle var(--dur-settle) linear both; }
+  .stamp[data-state="shown"] > * { animation: stamp-in var(--dur-slow) var(--ease-out-expo) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp[data-state="shown"] > *, .person[data-state="covered"] { animation: fade-in var(--dur-reduced) linear both; }
+}
+@keyframes ring { from { transform: rotate(-8deg); } to { transform: rotate(8deg); } }
+@keyframes settle {
+  0% { transform: scale(1); animation-timing-function: var(--ease-out-expo); }
+  27% { transform: scale(1.02); animation-timing-function: var(--ease-spring); }
+  100% { transform: scale(1); }
+}
+@keyframes stamp-in { from { opacity: 0; transform: translateY(0.5rem); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* From 125 % text on a phone (20em or narrower): the word takes the row's full width under the name. */
+@media (max-width: 20em) {
+  .person { grid-template-areas: "avatar name" "pill pill"; }
+}
+/*
+ * 200 % text on a phone (at most 15em wide: a 32 px root at 320–390 px, a 24 px root at 320–360 px). Nested cards would
+ * push the words sideways, so the band and the window keep a thin edge, a person is a ruled row rather than a card, and
+ * the avatar, the name and the word each get the full width (WCAG 1.4.4; the zoom gate in web/e2e/zoom.spec.ts).
+ */
+@media (max-width: 15em) {
+  .band { padding-inline: var(--space-1); }
+  .window { padding: var(--space-3) var(--space-2); }
+  .caller { grid-template-columns: minmax(0, 1fr); padding: var(--space-3) var(--space-2); }
+  .person {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "avatar" "name" "pill";
+    padding-inline: 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+}

@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Measured on a developer machine: unit tests 1-2 min, build and size under 1 min, e2e 1.7-2.0 min, Lighthouse about 3 min, plus
+    # npm ci and the browser download. A cold runner is slower; 15 left no room, 30 does.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run web:size
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run lhci
+      - name: Keep the UI review screens and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-review
+          path: |
+            reports/
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+      - name: Container image builds
+        if: github.ref == 'refs/heads/main'
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t covered:ci .

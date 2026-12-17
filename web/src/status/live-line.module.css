@@ -1,0 +1,21 @@
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--step-small);
+  line-height: 1.5rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* The dot sits on the first line's middle, whatever the root font size. */
+.line > svg {
+  flex: none;
+  margin-top: calc((1.5rem - 12px) / 2);
+}
+/* Narrow (in em, so text zoom counts): the words may wrap, into the two lines the hero reserves. */
+@media (max-width: 20em) {
+  .line {
+    white-space: normal;
+  }
+}

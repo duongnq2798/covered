@@ -1,0 +1,588 @@
+{
+  "format": 1,
+  "source": "sim",
+  "label": "Simulated run: the caregivers are scripted AI personas and no phone rang.",
+  "recordedWith": "npm run web:record-run (the engine's runCampaignSim with scripted personas and a fake dialer)",
+  "tz": "America/New_York",
+  "campaignId": "cmp_demo_run",
+  "events": [
+    {
+      "shift": {
+        "shiftId": "sh_lan_1",
+        "clientId": "cl_alvarez",
+        "clientName": "Mrs. Alvarez",
+        "street": "Pine Street",
+        "startAt": "2026-12-10T13:00:00.000Z",
+        "endAt": "2026-12-10T17:00:00.000Z"
+      },
+      "callout": {
+        "caregiverId": "cg_lan",
+        "firstName": "Lan",
+        "reason": "sick"
+      },
+      "rulesVersion": 1,
+      "mode": "auto",
+      "escalateAt": "2026-12-10T10:10:00.000Z",
+      "tz": "America/New_York",
+      "source": "sim",
+      "id": 1,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "campaign.created"
+    },
+    {
+      "candidates": [
+        {
+          "caregiverId": "cg_minh",
+          "firstName": "Minh",
+          "rank": 1,
+          "score": 3.8,
+          "reasons": [
+            "worked with Mrs. Alvarez 6×",
+            "2 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_grace",
+          "firstName": "Grace",
+          "rank": 2,
+          "score": 0.5,
+          "reasons": [
+            "5 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_rosa",
+          "firstName": "Rosa",
+          "rank": 3,
+          "score": -0.2,
+          "reasons": [
+            "12 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_fatima",
+          "firstName": "Fatima",
+          "rank": 4,
+          "score": -0.8,
+          "reasons": [
+            "18 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_nadia",
+          "firstName": "Nadia",
+          "rank": 5,
+          "score": -0.8,
+          "reasons": [
+            "18 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_ivan",
+          "firstName": "Ivan",
+          "rank": 6,
+          "score": -0.9,
+          "reasons": [
+            "19 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_keisha",
+          "firstName": "Keisha",
+          "rank": 7,
+          "score": -1,
+          "reasons": [
+            "20 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_rafael",
+          "firstName": "Rafael",
+          "rank": 8,
+          "score": -1,
+          "reasons": [
+            "20 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_gabriel",
+          "firstName": "Gabriel",
+          "rank": 9,
+          "score": -1.1,
+          "reasons": [
+            "21 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_mei",
+          "firstName": "Mei",
+          "rank": 10,
+          "score": -1.2,
+          "reasons": [
+            "22 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_omar",
+          "firstName": "Omar",
+          "rank": 11,
+          "score": -1.3,
+          "reasons": [
+            "23 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_jamal",
+          "firstName": "Jamal",
+          "rank": 12,
+          "score": -1.4,
+          "reasons": [
+            "24 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_priya",
+          "firstName": "Priya",
+          "rank": 13,
+          "score": -1.9,
+          "reasons": [
+            "29 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_quinn",
+          "firstName": "Quinn",
+          "rank": 14,
+          "score": -1.9,
+          "reasons": [
+            "29 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_teresa",
+          "firstName": "Teresa",
+          "rank": 15,
+          "score": -2,
+          "reasons": [
+            "30 min away"
+          ]
+        },
+        {
+          "caregiverId": "cg_esther",
+          "firstName": "Esther",
+          "rank": 16,
+          "score": -3,
+          "reasons": [
+            "40 min away"
+          ]
+        }
+      ],
+      "excluded": [
+        {
+          "caregiverId": "cg_amara",
+          "firstName": "Amara",
+          "rule": "hazard_exclusion",
+          "reason": "can't be around dog"
+        },
+        {
+          "caregiverId": "cg_beatriz",
+          "firstName": "Beatriz",
+          "rule": "credential_required",
+          "reason": "CPR expired 2026-11-30"
+        },
+        {
+          "caregiverId": "cg_chloe",
+          "firstName": "Chloe",
+          "rule": "overlapping_shift",
+          "reason": "already booked 08:00–12:00"
+        },
+        {
+          "caregiverId": "cg_daniel",
+          "firstName": "Daniel",
+          "rule": "inactive",
+          "reason": "inactive"
+        },
+        {
+          "caregiverId": "cg_hana",
+          "firstName": "Hana",
+          "rule": "no_calls_opt_in",
+          "reason": "not opted in to calls"
+        },
+        {
+          "caregiverId": "cg_lan",
+          "firstName": "Lan",
+          "rule": "callout_caregiver",
+          "reason": "called out of this shift"
+        },
+        {
+          "caregiverId": "cg_linh",
+          "firstName": "Linh",
+          "rule": "quiet_hours",
+          "reason": "quiet hours until 08:00"
+        },
+        {
+          "caregiverId": "cg_uma",
+          "firstName": "Uma",
+          "rule": "hazard_exclusion",
+          "reason": "can't be around dog"
+        }
+      ],
+      "needsApproval": [
+        {
+          "caregiverId": "cg_tuan",
+          "firstName": "Tuan",
+          "reasons": [
+            "would reach 42 h"
+          ]
+        }
+      ],
+      "id": 2,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "campaign.ranked"
+    },
+    {
+      "wave": 1,
+      "caregiverIds": [
+        "cg_minh",
+        "cg_grace",
+        "cg_rosa"
+      ],
+      "id": 3,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "campaign.wave_started"
+    },
+    {
+      "attemptId": "att_1",
+      "caregiverId": "cg_minh",
+      "firstName": "Minh",
+      "wave": 1,
+      "rank": 1,
+      "playedByAi": true,
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "id": 4,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.dialing"
+    },
+    {
+      "attemptId": "att_2",
+      "caregiverId": "cg_grace",
+      "firstName": "Grace",
+      "wave": 1,
+      "rank": 2,
+      "playedByAi": true,
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "id": 5,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.dialing"
+    },
+    {
+      "attemptId": "att_3",
+      "caregiverId": "cg_rosa",
+      "firstName": "Rosa",
+      "wave": 1,
+      "rank": 3,
+      "playedByAi": true,
+      "ringTimeoutAt": "2026-12-10T10:02:25.000Z",
+      "id": 6,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.dialing"
+    },
+    {
+      "attemptId": "att_1",
+      "id": 7,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.ringing"
+    },
+    {
+      "attemptId": "att_2",
+      "id": 8,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.ringing"
+    },
+    {
+      "attemptId": "att_3",
+      "id": 9,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:00.000Z",
+      "type": "attempt.ringing"
+    },
+    {
+      "attemptId": "att_3",
+      "by": "human",
+      "id": 10,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:07.000Z",
+      "type": "attempt.answered"
+    },
+    {
+      "attemptId": "att_3",
+      "speaker": "agent",
+      "text": "Hi, this is Covered, the AI scheduling line for Northfield Home Care. Rosa, you're close by: can you take a shift with Mrs. Alvarez today at 8 a.m.?",
+      "interrupted": false,
+      "id": 11,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:07.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_3",
+      "speaker": "person",
+      "text": "Sorry, I can't. I can't do mornings now.",
+      "interrupted": false,
+      "id": 12,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:10.500Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_1",
+      "by": "human",
+      "id": 13,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:11.000Z",
+      "type": "attempt.answered"
+    },
+    {
+      "attemptId": "att_1",
+      "speaker": "agent",
+      "text": "Hi, this is Covered, the AI scheduling line for Northfield Home Care. Minh, you've worked with Mrs. Alvarez before: can you take a shift there today at 8 a.m.?",
+      "interrupted": false,
+      "id": 14,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:11.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_3",
+      "outcome": "declined",
+      "reason": "I can't do mornings now",
+      "id": 15,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:14.000Z",
+      "type": "attempt.outcome"
+    },
+    {
+      "proposalId": "pr_1",
+      "caregiverId": "cg_rosa",
+      "firstName": "Rosa",
+      "sentence": "Don't offer Rosa shifts between 06:00 and 12:00 until 2027-03-01.",
+      "id": 16,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:14.000Z",
+      "type": "rule.proposed"
+    },
+    {
+      "attemptId": "att_3",
+      "name": "decline_shift",
+      "ok": true,
+      "ms": 0,
+      "summary": "ok",
+      "id": 17,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:14.000Z",
+      "type": "attempt.tool"
+    },
+    {
+      "attemptId": "att_3",
+      "speaker": "agent",
+      "text": "No problem. I'll pass that on to Dana.",
+      "interrupted": false,
+      "id": 18,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:14.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_1",
+      "speaker": "person",
+      "text": "Yes, I can take it.",
+      "interrupted": false,
+      "id": 19,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:14.500Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_2",
+      "by": "machine",
+      "id": 20,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:17.000Z",
+      "type": "attempt.answered"
+    },
+    {
+      "attemptId": "att_2",
+      "speaker": "agent",
+      "text": "Hi, this is Covered, the AI scheduling line for Northfield Home Care, with a question about a shift. Please call us back.",
+      "interrupted": false,
+      "id": 21,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:17.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_2",
+      "result": "completed",
+      "id": 22,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:17.000Z",
+      "type": "attempt.ended"
+    },
+    {
+      "attemptId": "att_3",
+      "speaker": "agent",
+      "text": "Bye for now.",
+      "interrupted": false,
+      "id": 23,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:17.500Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_1",
+      "outcome": "accepted",
+      "reason": null,
+      "id": 24,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "attempt.outcome"
+    },
+    {
+      "caregiverId": "cg_minh",
+      "firstName": "Minh",
+      "attemptId": "att_1",
+      "bookingId": "bk_1",
+      "via": "auto",
+      "id": 25,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "shift.filled"
+    },
+    {
+      "text": "Minh is covering Mrs. Alvarez at 8 a.m. You're all set.",
+      "id": 26,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "callout.update"
+    },
+    {
+      "kind": "family",
+      "to": "Sofia",
+      "toId": "ct_sofia",
+      "line": "Lan can't make it today, so Minh will be with Mrs. Alvarez at 8 a.m.",
+      "id": 27,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "followup.planned"
+    },
+    {
+      "kind": "callback",
+      "to": "Lan",
+      "toId": "cg_lan",
+      "line": "Good news: Minh is covering Mrs. Alvarez at 8 a.m. You're all set.",
+      "id": 28,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "followup.planned"
+    },
+    {
+      "attemptId": "att_1",
+      "name": "accept_shift",
+      "ok": true,
+      "ms": 0,
+      "summary": "won",
+      "id": 29,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "attempt.tool"
+    },
+    {
+      "attemptId": "att_1",
+      "speaker": "agent",
+      "text": "You're booked. Thank you so much!",
+      "interrupted": false,
+      "id": 30,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:18.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_3",
+      "result": "completed",
+      "id": 31,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:21.000Z",
+      "type": "attempt.ended"
+    },
+    {
+      "attemptId": "att_1",
+      "speaker": "agent",
+      "text": "It's at 214 Pine Street.",
+      "interrupted": false,
+      "id": 32,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:21.500Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_1",
+      "speaker": "agent",
+      "text": "Bye for now.",
+      "interrupted": false,
+      "id": 33,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:25.000Z",
+      "type": "attempt.turn"
+    },
+    {
+      "attemptId": "att_1",
+      "result": "completed",
+      "id": 34,
+      "sandboxId": "demo",
+      "campaignId": "cmp_demo_run",
+      "at": "2026-12-10T10:02:28.500Z",
+      "type": "attempt.ended"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Left out of `git archive`, which builds the public copy of this repo (owner, 2026-12-13):
+# the competition research (judge profiles, strategy, idea scoring) and the promo-code request stay private.
+research export-ignore
+research/** export-ignore
+docs/PROMO_CODE_REQUEST.md export-ignore
+# The second hackathon entry (Scam Drill, Track 2) is its own project: its design and the shared schedule stay out.
+docs/superpowers/specs/2026-12-14-scam-drill-design.md export-ignore
+docs/superpowers/notes/2026-12-14-schedule-to-submission.md export-ignore

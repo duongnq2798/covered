@@ -1,0 +1,60 @@
+/* The one place on the landing where Geist Mono appears (spec §3.0). */
+.box {
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-3);
+  margin-top: var(--space-6);
+}
+/* A control, not a caption: a pill with an arrow that turns down when open (polish round). The ring is base.css's. */
+.box > summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+.box > summary::-webkit-details-marker {
+  display: none;
+}
+.box > summary:hover {
+  border-color: var(--ink);
+}
+.box > summary svg {
+  flex: none;
+}
+.box[open] > summary svg {
+  transform: rotate(90deg);
+}
+.body {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  font-size: var(--step-small);
+  overflow-wrap: anywhere;
+}
+[data-engineers] > .body {
+  font-family: var(--font-mono);
+}
+/* A sub-heading per step: a label in the page font, not a second headline. */
+.body h3 {
+  margin-block-start: var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--step-small);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+:global(.ember) .box {
+  border-top-color: var(--ember-line);
+}
+:global(.ember) .box > summary {
+  border-color: var(--ember-line);
+  background: transparent;
+  color: var(--on-ember);
+}

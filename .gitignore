@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/
+coverage/
+.env
+*.db
+*.db-*
+.superpowers/
+test-results/
+playwright-report/
+.lighthouseci/
+reports/
+.impeccable/
