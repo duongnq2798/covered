@@ -61,12 +61,14 @@
   font-size: var(--step-small);
 }
 @media (max-width: 30rem) {
-  /* A 390 px phone keeps the brand, the two links and the staff sign-in on one line (review Minor c). */
+  /* A 390 px phone keeps the brand, Simulated run, the Watch demo ring and the staff sign-in on one line (review Minor c):
+     The calls, The tests, Docs and Status stay in the footer. Measured at 390 px: 376 of 390 px used. */
   .row {
-    column-gap: var(--space-3);
+    column-gap: var(--space-2);
   }
+  .nav,
   .nav ul {
-    column-gap: var(--space-3);
+    column-gap: var(--space-2);
   }
   .hideNarrow {
     display: none;

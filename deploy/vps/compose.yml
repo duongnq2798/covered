@@ -8,7 +8,7 @@ services:
       context: ./src
       args:
         GIT_SHA: "4c5bf99"
-    image: covered:b5bd2e8
+    image: covered:6b8398e
     container_name: covered-app
     restart: unless-stopped
     env_file: .env

@@ -27,7 +27,7 @@ export function SiteHeader({ account, videoId }: { account?: ReactNode; videoId?
             <li className={s.hideNarrow}><a href="/#tests">The tests</a></li>
             <li><Link href={paths.replay(DEMO_RUN_ID)} aria-current={current(paths.replay(DEMO_RUN_ID))}>Simulated run</Link></li>
             <li className={s.hideNarrow}><Link href={paths.docs()} aria-current={current(paths.docs())}>Docs</Link></li>
-            {hasServer() ? <li><Link href={paths.status()} aria-current={current(paths.status())}>Status</Link></li> : null}
+            {hasServer() ? <li className={s.hideNarrow}><Link href={paths.status()} aria-current={current(paths.status())}>Status</Link></li> : null}
           </ul>
           {/* Drawn only once the demo video exists (site.ts DEMO_VIDEO_ID). */}
           <DemoVideo look="link" label="Watch demo" videoId={videoId} />
