@@ -8,7 +8,25 @@ import { keepNumberWithUnit } from "../words/vocabulary";
 import type { HeroFrame } from "./hero-frame";
 import s from "./product-frame.module.css";
 
-export interface FrameWords { status: readonly string[]; people: Readonly<Record<string, readonly string[]>> }
+export interface FrameWords {
+  status: readonly string[];
+  people: Readonly<Record<string, readonly string[]>>;
+  hears?: readonly { planned: boolean; hears: string | null }[];
+  stamps?: readonly { title: string | null; next: string | null; pending: string | null }[];
+}
+
+/** Lan's card's words: what Covered will say or said to Lan, or the plan before then. */
+function HearsBody({ name, hears, planned }: { name: string; hears: string | null; planned: boolean }) {
+  return hears ? (
+    <><span className={s.hearsLabel}><UntrustedText text={name} max={40} />{planned ? " will hear" : " hears"}</span>
+      {/* Cleaned first, then each number joined to its word ("8 a.m."), so the quote never breaks between them. */}
+      <q><bdi>{keepNumberWithUnit(cleanUntrusted(hears, 160))}</bdi></q></>
+  ) : <span className={s.hearsLabel}><UntrustedText text={name} max={40} /> gets a call back when the shift is filled.</span>;
+}
+
+function StampBody({ title, next, pending }: { title: string | null; next: string | null; pending: string | null }) {
+  return title ? <><strong>{title}</strong>{next ? <span>{next}</span> : null}</> : pending ? <span className={s.pending}>{pending}</span> : null;
+}
 
 /**
  * The Board itself, in a rounded frame on a peach band (spec §3.3). Three phones ring at once; each row changes once per
@@ -68,19 +86,20 @@ export function ProductFrame({ frame, playing, warmMotion, source, toolbar, word
               <span className={s.line}>{frame.caller.line}</span>
             </p>
             {/* Covered's words to Lan, so the product voice, not the serif (ruling B15). */}
+            {/* Every line the run will put here sits in the same cell, hidden: the card is as tall as the tallest (CLS 0). */}
             <p className={s.hears} data-state={frame.caller.hears ? "shown" : "hidden"}>
-              {frame.caller.hears ? (
-                <><span className={s.hearsLabel}><UntrustedText text={frame.caller.name} max={40} />{frame.caller.hearsPlanned ? " will hear" : " hears"}</span>
-                  {/* Cleaned first, then each number joined to its word ("8 a.m."), so the quote never breaks between them. */}
-                  <q><bdi>{keepNumberWithUnit(cleanUntrusted(frame.caller.hears, 160))}</bdi></q></>
-              ) : <span className={s.hearsLabel}><UntrustedText text={frame.caller.name} max={40} /> gets a call back when the shift is filled.</span>}
+              <span className={s.layer}><HearsBody name={frame.caller.name} hears={frame.caller.hears} planned={frame.caller.hearsPlanned} /></span>
+              {(words?.hears ?? []).map((h, i) => (
+                <span key={i} className={cx(s.layer, s.reserve)} aria-hidden="true" data-sizer=""><HearsBody name={frame.caller!.name} hears={h.hears} planned={h.planned} /></span>
+              ))}
             </p>
           </article>
         ) : null}
         <p className={s.stamp} data-state={frame.stamp ? "shown" : "hidden"}>
-          {frame.stamp
-            ? <><strong>{frame.stamp.title}</strong>{frame.stamp.next ? <span>{frame.stamp.next}</span> : null}</>
-            : frame.pending ? <span className={s.pending}>{frame.pending}</span> : null}
+          <span className={s.stampNow}><StampBody title={frame.stamp?.title ?? null} next={frame.stamp?.next ?? null} pending={frame.stamp ? null : frame.pending} /></span>
+          {(words?.stamps ?? []).map((t, i) => (
+            <span key={i} className={cx(s.stampNow, s.reserve)} aria-hidden="true" data-sizer=""><StampBody {...t} /></span>
+          ))}
         </p>
       </div>
     </div>

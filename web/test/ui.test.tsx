@@ -63,13 +63,13 @@ describe("UntrustedText", () => {
 });
 
 describe("ProofLine", () => {
-  it("states the proof in one sentence at every width and links to how it works, with the arrow drawn as an icon", () => {
+  it("states the proof in one sentence at every width and links to the tests, with the arrow drawn as an icon", () => {
     const { container } = render(<ProofLine />);
     // "Recorded" would read as call audio in a phone product, and "logged" is system talk: one plain sentence instead.
     expect(container.querySelector("[data-proof]")!.firstElementChild!.textContent).toBe("Every step here is written down");
     expect(container.textContent).not.toMatch(/recorded|logged/i);
-    const link = screen.getByRole("link", { name: "how it works" });
-    expect(link.getAttribute("href")).toBe("/#how-it-works");
+    const link = screen.getByRole("link", { name: "see the tests" });
+    expect(link.getAttribute("href")).toBe("/#tests");
     expect(link.querySelector("svg")).not.toBeNull();
     expect(container.textContent).not.toMatch(/[\u2190-\u21FF]/);
   });

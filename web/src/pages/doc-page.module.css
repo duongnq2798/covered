@@ -1,0 +1,161 @@
+/* Docs, Privacy and Terms: one reading column, a contents list beside it on a wide screen. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  padding-block: var(--space-10) var(--space-12);
+}
+@media (min-width: 64rem) {
+  .page {
+    grid-template-columns: 14rem minmax(0, 44rem);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-10);
+    justify-content: center;
+  }
+  .head,
+  .body {
+    grid-column: 2;
+  }
+  .toc {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    inset-block-start: var(--space-6);
+    align-self: start;
+  }
+}
+.head {
+  display: grid;
+  gap: var(--space-4);
+}
+.head h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-h2);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  overflow-wrap: break-word;
+}
+.lead {
+  font-size: var(--step-lead);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.updated {
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.toc h2 {
+  font-size: var(--step-small);
+  font-weight: 600;
+  color: var(--muted);
+  margin-block-end: var(--space-2);
+}
+.toc ol {
+  display: grid;
+  gap: var(--space-1);
+  list-style: none;
+  padding: 0;
+  font-size: var(--step-small);
+}
+.toc a {
+  display: inline-block;
+  padding-block: var(--space-2);
+  text-decoration: none;
+}
+.toc a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-9);
+  min-inline-size: 0;
+}
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  scroll-margin-block-start: var(--space-6);
+  line-height: 1.6;
+  /* "ConversationRelay" is one word: at a 200 % text size on a phone it may break rather than push the page sideways. */
+  overflow-wrap: break-word;
+}
+.section h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--step-title);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.section ol,
+.section ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-inline-start: var(--space-6);
+}
+.section code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.section pre {
+  padding: var(--space-4);
+  border-radius: var(--radius-chip);
+  background: var(--sunken);
+  font-family: var(--font-mono);
+  font-size: var(--step-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.section pre code {
+  font-size: inherit;
+}
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--step-small);
+}
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.table code {
+  overflow-wrap: normal;
+}
+.table th {
+  font-weight: 600;
+  color: var(--muted);
+}
+@media (max-width: 30rem) {
+  /* A phone reads each row as a short card: the name, then its value and meaning. */
+  .table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--space-3);
+    border-block-end: 1px solid var(--line);
+  }
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+}
+.note {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--wash);
+}

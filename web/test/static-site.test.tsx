@@ -28,21 +28,29 @@ describe("a build with no server behind it (the Vercel preview)", () => {
     expect(linkTexts()).toContain("Simulated run");
   });
 
-  it("the landing does not send people to the status page, and says this preview has no server yet", () => {
+  it("the landing does not send people to the status page; a normal build links it from the limits", () => {
+    const { container, unmount } = render(<LandingSections run={demoRun} />);
+    expect(container.querySelector('a[href="/status"]')!.textContent).toBe("Service status");
+    unmount();
     staticSite();
-    const { container } = render(<LandingSections run={demoRun} />);
-    expect(container.querySelector('a[href="/status"]')).toBeNull();
-    expect(container.textContent).toContain("This preview has no server yet: service health and spend appear once it runs.");
+    const { container: c2 } = render(<><Hero run={demoRun} /><LandingSections run={demoRun} /></>);
+    expect(c2.querySelector('a[href="/status"]')).toBeNull();
+    expect(screen.getByRole("link", { name: "The recorded run" }).getAttribute("href")).toBe("/campaigns/cmp_demo_run/replay");
   });
 
-  it("the landing keeps taking the call yourself disabled, and still lists it as not on this site yet", () => {
+  it("the landing keeps taking the call yourself disabled, in the hero and at the close, with its reason", () => {
     staticSite();
-    const { container } = render(<LandingSections run={demoRun} />);
+    const { container } = render(<><Hero run={demoRun} /><LandingSections run={demoRun} /></>);
     expect(container.querySelector('a[href="/try"]')).toBeNull();
-    const take = screen.getByRole("button", { name: /Take the call yourself/ });
-    expect(take.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Opens once Covered has a public phone number.")).toBeTruthy();
-    expect(screen.getByRole("list", { name: "Limits" }).textContent).toContain("Not on this site yet: a recorded run of real calls, taking the call yourself, the rules page, the morning report and call logs.");
+    const takes = screen.getAllByRole("button", { name: /Take the call yourself/ });
+    expect(takes).toHaveLength(2);
+    for (const take of takes) {
+      expect(take.getAttribute("aria-disabled")).toBe("true");
+      // The reason is the button's description, not only text near it.
+      expect(document.getElementById(take.getAttribute("aria-describedby")!)!.textContent).toBe("Opens once Covered has a public phone number.");
+    }
+    // The way to watch the run needs no server, so it stays.
+    expect(screen.getAllByRole("link", { name: "See a morning, start to finish" })).toHaveLength(2);
   });
 
   // Owner, 2026-12-12: the server runs elsewhere (VITE_TRY_ORIGIN), so the Vercel copy sends people there to take the call.
@@ -57,14 +65,6 @@ describe("a build with no server behind it (the Vercel preview)", () => {
       for (const a of takes) expect(a.getAttribute("href")).toBe("https://covered.example/try");
       expect(screen.queryByRole("button", { name: /Take the call yourself/ })).toBeNull();
       expect(screen.queryByText("Opens once Covered has a public phone number.")).toBeNull();
-    });
-
-    it("the limits say where taking the call runs, instead of listing it as missing", () => {
-      withServerAt("https://covered.example/");
-      render(<LandingSections run={demoRun} />);
-      const limits = screen.getByRole("list", { name: "Limits" }).textContent;
-      expect(limits).toContain("Not on this site yet: a recorded run of real calls, the rules page, the morning report and call logs.");
-      expect(limits).toContain("Taking the call yourself runs on Covered's server, at covered.example.");
     });
 
     it.each(["http://covered.example", "covered.example", "javascript:alert(1)", "https://covered.example/path"])("ignores an address that is not a plain https origin: %s", (origin) => {

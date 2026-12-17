@@ -1,0 +1,204 @@
+/* The receipt: a sheet of the receipt's own paper, every step timed from the call-out in the machine's mono. */
+.receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 10%, transparent), 0 24px 48px -24px color-mix(in srgb, var(--shadow-tint) 35%, transparent);
+  min-inline-size: 0;
+}
+@media (min-width: 40rem) {
+  .receipt {
+    padding: var(--space-6) var(--space-7);
+  }
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block-end: var(--space-4);
+  border-block-end: 1px dashed var(--line-strong);
+}
+.title {
+  font-family: var(--font-display);
+  font-size: var(--step-title);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.shift {
+  margin-block-start: var(--space-1);
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.ids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--step-caption);
+  font-weight: 600;
+  color: var(--ink);
+}
+.id {
+  font-family: var(--font-mono);
+  font-size: var(--step-caption);
+  color: var(--muted);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  font-size: var(--step-small);
+  line-height: 1.4;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-block: 0.3rem;
+  border-block-end: 1px solid var(--line);
+}
+@media (max-width: 20em) {
+  /* A 200 % text size on a phone: the time sits over its step. */
+  .steps li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+  }
+  .steps li > .t {
+    grid-column: 1 / -1;
+  }
+}
+.steps li:last-child {
+  border-block-end: 0;
+}
+.t {
+  font-family: var(--font-mono);
+  font-size: var(--step-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+/* A no, a voicemail: grey, never red. The yes and the booking: the moss. A suggested rule: quiet, it is not in use. */
+.steps li[data-tone="off"] bdi {
+  color: var(--muted);
+}
+.steps li[data-tone="rule"] bdi {
+  color: var(--muted);
+  font-style: italic;
+}
+.steps li[data-tone="yes"] bdi,
+.steps li[data-tone="booked"] bdi {
+  color: var(--covered);
+  font-weight: 600;
+}
+.steps li[data-tone="booked"] {
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-chip);
+  background: var(--wash-deep);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px dashed var(--line-strong);
+}
+.coveredIn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+.coveredIn strong {
+  font-family: var(--font-display);
+  font-size: var(--step-h2);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--covered);
+}
+.clock {
+  flex-basis: 100%;
+  font-size: var(--step-caption);
+}
+.ripple {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--step-caption);
+  color: var(--muted);
+}
+.rippleLead {
+  margin-inline-end: var(--space-1);
+}
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 1.75rem;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  color: var(--ink);
+  isolation: isolate;
+}
+.chip svg {
+  color: var(--covered);
+}
+/* The leaf fill under each chip: at rest it is there; with motion it arrives once, chip by chip, after the yes. */
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--leaf);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ripple[data-read="off"] .chip::before {
+    opacity: 0;
+  }
+  .ripple[data-read="on"] .chip::before {
+    animation: tick var(--dur-slow) var(--ease-out-expo) both;
+    animation-delay: calc(300ms + var(--i) * 180ms);
+  }
+  .ripple[data-read="on"] .chip svg {
+    animation: tick-mark var(--dur-base) var(--ease-out-expo) both;
+    animation-delay: calc(380ms + var(--i) * 180ms);
+  }
+}
+@keyframes tick {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes tick-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}

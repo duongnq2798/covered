@@ -10,6 +10,10 @@ export interface VerdictSource {
   wait(): Promise<"human" | "machine">;
   /** Runs `fn` the moment a person is confirmed (or at once if one already is); never on a machine. */
   onHuman(fn: () => void): void;
+  /** The caller answered with a short greeting while AMD still listened: the leg may be taken as a person's. */
+  greeted?(): void;
+  /** Records words the gate answered itself (a bare greeting), so the transcript still shows them. */
+  heard?(text: string): void;
 }
 
 /**
@@ -34,6 +38,7 @@ export function gateOnVerdict(engine: ConversationEngine, speaker: Speaker, v: V
   engine.handleUtterance = async (text, opts) => {
     const waited = !v.known();
     const pending = v.wait();
+    if (waited && !opts?.synthetic && isShortGreeting(text)) v.greeted?.();
     if (waited && !fillerUsed && !opts?.synthetic) {
       fillerUsed = true;
       filler = setTimeout(() => { filler = null; speaker.say(o.fillerLine ?? FILLER_LINE, true); }, o.fillerAfterMs ?? 1500);
@@ -43,6 +48,8 @@ export function gateOnVerdict(engine: ConversationEngine, speaker: Speaker, v: V
     if ((await pending) === "machine") return;
     // A silence check queued while AMD listened is answered by the first line itself: no "are you there?" right after it.
     if (waited && opts?.synthetic && firstLineSaid) return;
+    // So is a "Hello?" said while AMD listened: the first line is the answer to it, not a second reply after it.
+    if (waited && firstLineSaid && !opts?.synthetic && isShortGreeting(text)) { v.heard?.(text); return; }
     await run(text, opts);
   };
   const dispose = engine.dispose.bind(engine);
@@ -58,4 +65,16 @@ export function amdGated(d: { dispatcher: FollowupDispatcher; followupId: number
       onHuman: (fn) => { void d.dispatcher.whenVerdict(d.followupId, d.verdictMs).then((by) => { if (by === "human") fn(); }); },
     }, { firstLine: d.firstLine, fillerAfterMs: d.fillerAfterMs, fillerLine: d.fillerLine });
   };
+}
+
+const GREETING_WORDS = new Set(["hello", "hi", "hey", "hallo", "alo", "allo", "aloha", "yes", "yeah", "yep", "speaking", "who", "whos", "is", "this", "it", "the", "there", "a", "lô", "lo"]);
+const GREETING_START = new Set(["hello", "hi", "hey", "hallo", "alo", "allo", "yes", "yeah", "yep", "speaking", "a"]);
+
+/**
+ * "Hello?", "Hi, who's this?", "Yes?": what a person says on picking up, and not how a voicemail greeting starts ("Hi,
+ * you've reached…" runs longer). At most four words, every one of them a greeting word.
+ */
+export function isShortGreeting(text: string): boolean {
+  const words = text.toLowerCase().normalize("NFC").replace(/['’]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.length <= 4 && GREETING_START.has(words[0]!) && words.every((w) => GREETING_WORDS.has(w));
 }

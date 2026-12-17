@@ -1,38 +1,188 @@
+<div align="center">
+
 # Covered
 
-**One call. Shift covered.** Covered is a phone line for home-care agencies. When a caregiver calls in sick, a voice agent built on Twilio ConversationRelay and Claude takes the call. It phones the best-matched replacements at the same time, books the first one who says yes, tells the family, and calls the caregiver back. A live Board shows every step as it happens.
+**Every call-out leaves a receipt.**
 
-Built for the Twilio Voice AI Hackathon, Track 1 (The Voice AI Agent).
+A phone line for home-care agencies. When a caregiver calls in sick, Covered phones the best three replacements at once, books the first yes, tells the family, and writes down every step.
 
-> **Status, honestly.** Every run so far is simulated, and every screen that shows one says "Simulated run". The real-call code (Twilio Calls API, answering-machine detection, ConversationRelay) is built and tested against a fake Twilio, but no real replacement call has been placed yet and there is no public phone number yet. Try it (below) uses the same agent, the same tools and the same booking as a phone call, over text.
+[![License: MIT](https://img.shields.io/badge/license-MIT-516F05)](LICENSE)
+[![Twilio Voice AI Hackathon, Track 1](https://img.shields.io/badge/Twilio_Voice_AI_Hackathon-Track_1-121B10)](#built-for)
+[![Built on ConversationRelay](https://img.shields.io/badge/Twilio-ConversationRelay-F22F46)](https://www.twilio.com/docs/voice/conversationrelay)
+[![Claude](https://img.shields.io/badge/Claude-tools-D97757)](https://www.anthropic.com/claude)
 
-## Try it (about 90 seconds, no sign-up)
+[**Take the call yourself**](https://77-216-230-5.sslip.io/try) · [Watch a simulated morning](https://77-216-230-5.sslip.io/campaigns/cmp_demo_run/replay) · [Docs](https://77-216-230-5.sslip.io/docs) · [Status](https://77-216-230-5.sslip.io/status)
 
-Open **https://77-216-230-5.sslip.io/try** and press Start.
+<img src="docs/readme/landing.jpg" alt="Covered's home page: the headline 'Every call-out leaves a receipt.' beside the receipt of a simulated run, from Lan's call-out to Minh's booking in 18 seconds." width="900" />
+
+</div>
+
+## Contents
+
+- [What Covered does, in one minute](#what-covered-does-in-one-minute)
+- [Try it in 90 seconds, no install](#try-it-in-90-seconds-no-install)
+- [Quick start for developers](#quick-start-for-developers)
+- [How it works](#how-it-works)
+- [What is real today](#what-is-real-today)
+- [Promises, and the tests that hold them](#promises-and-the-tests-that-hold-them)
+- [Running it for real](#running-it-for-real)
+- [Project map](#project-map)
+- [Privacy](#privacy) · [License](#license)
+
+## What Covered does, in one minute
+
+**For an agency owner.** A caregiver calls at 5 a.m.: they are sick and can't make Mrs. Alvarez's 8 a.m. visit. Today a scheduler wakes up and phones people one by one. With Covered, the caregiver talks to Covered instead, and goes back to bed.
+
+1. **It takes the call.** Covered answers, says it is an AI, and asks which shift.
+2. **It picks who to call.** Everyone is checked against your rules (credentials, the client's language, overtime, quiet hours) and ranked by drive time. Anyone who needs your OK first is held, not called.
+3. **It calls three people at once.** The first person who says yes is booked; only one booking can ever win.
+4. **It closes the loop.** The family hears who is coming, the sick caregiver hears the shift is covered, and every other call ends politely.
+5. **It leaves a receipt.** Every step, every word, every time and every cent is written down, and the Board, the replay and the receipt all read that one record.
+
+**For a judge or an engineer.** One Node.js process runs the voice agent (Twilio ConversationRelay and Claude with tools), the call-out coordinator (parallel outbound legs, answering-machine detection, a compare-and-set booking, spend gates) and the web app, on one SQLite event log.
+
+| The replay of a simulated morning | A Try it receipt you can share |
+|---|---|
+| <img src="docs/readme/replay.jpg" alt="The replay of the simulated run at its end: covered by Minh, booked 18 seconds after Lan called, with every step on the right." width="440" /> | <img src="docs/readme/receipt.jpg" alt="A Try it receipt: what happened, the booking, how fast Covered answered, and the conversation." width="440" /> |
+
+## Try it in 90 seconds, no install
+
+Open **[Take the call yourself](https://77-216-230-5.sslip.io/try)** and press Start.
 
 1. Lan, a caregiver, calls in sick. Her call-out starts the run.
-2. Covered calls three caregivers at once: you are **Minh**. Rosa (played by AI) says no, and Grace's voicemail picks up.
+2. Covered calls three caregivers at once. **You are Minh.** Rosa (played by AI) says no, and Grace's voicemail picks up.
 3. Answer Minh's phone and type as you like: ask where the shift is, offer to come late, say yes or no.
-4. Say yes and you are booked through the real booking. The Board snaps to "Covered", and only then does Covered tell you the client's address. Say no and you watch Covered move on and escalate to the scheduler.
-5. At the end you get a receipt you can share: the steps in order, the transcript, and the response latency measured in your run.
+4. Say yes and the real booking runs: the Board snaps to "Covered", and only then does Covered tell you the client's address. Say no and watch Covered move on and escalate to the scheduler.
+5. You get a receipt: the steps in order, the conversation, and the reply times measured in your run.
 
-This is text mode: no phone rings, and every page of a run says so. To keep the bill bounded, each address gets 3 runs a day, a run lasts at most 5 minutes and 20 messages, and a run stops taking messages after $0.75 of Claude usage.
+**Phone mode** calls your own phone once, as Minh. It needs an access code the team gives out, a number in the US or Canada, and a tick saying the phone is yours. Your number is masked on every page and erased when the run ends. Covered leaves no voicemail.
 
-**Phone mode** is live on the VPS since 2026-12-13. Its first live run that day called the owner's own phone: it rang, the owner answered and said yes, and the run booked Minh. The card offers "Call my phone": with an access code the owner gives out privately, a number in the US or Canada and a tick saying it is your phone, Covered calls you once as Minh. You hear Covered's greeting saying it is an AI scheduling line, then a sentence saying this is the demo call you asked for, then the shift offer. Rosa and Grace stay simulated, and the Board says so. Covered leaves no message on your voicemail. Your number is used for that one call: it is masked on every page and the receipt, and erased when the run ends.
+To keep the bill bounded: 3 runs per address a day, 5 minutes and 20 messages per run, and a run stops taking messages after $0.75 of Claude usage. The pages alone (no Try it) are also at https://covered-gules.vercel.app.
 
-The landing page alone (no server) is also at https://covered-gules.vercel.app.
+## Quick start for developers
 
-## How a real call-out works
+You need **Node 22.19 or later**. No accounts are needed: everything is simulated, nothing is dialed and Claude is never called.
 
-1. The caregiver calls the agency's Twilio number. `/twiml/inbound` connects ConversationRelay to `/relay`, and Covered takes the call-out by voice.
-2. Covered ranks replacements by drive time and the agency's rules (credentials, the client's language, overtime, quiet hours) and dials the first wave through Twilio's Calls API with async answering-machine detection. Status callbacks go to `/twilio/status` and the AMD result to `/twilio/amd`, all signed and idempotent.
-3. Each answered leg fetches `/twiml/outbound`, which writes the call to the database before Covered speaks. Covered introduces itself as the AI scheduling line. Nothing the other end says is acted on until AMD says it is a person (or gives no verdict in time); a machine's words are dropped, and it gets a short voicemail that names no client, caregiver or shift.
-4. The first yes books the shift with a compare-and-set, so two yeses can never both win. Every other live call hears one closing line, in full, and then ends.
-5. The family, the caller (if they asked) and any held caregiver are called back once each. After a restart, owed calls under 30 minutes old are still placed; older ones expire. When the shift needs a decision, the scheduler gets one call and can approve a held caregiver by voice after Covered reads the name back.
+```bash
+git clone https://github.com/duongnq2798/covered.git && cd covered
+npm install
+npm run build && npm start
+```
 
-Covered places real outbound calls only when `TELEPHONY=twilio` is set. Anything else keeps every caregiver played by a scripted persona, and nothing is dialed. The server refuses to start with `TELEPHONY=twilio` when a setting real calls need is missing or unsafe, and names that setting without printing its value.
+Open http://localhost:8080. Then:
 
-### Limits that protect the bill
+| To see | Open or run |
+|---|---|
+| The landing page | `/` |
+| The recorded simulated run | `/campaigns/cmp_demo_run/replay` |
+| Service health | `/status` (JSON at `/api/status`) |
+| A live Board in a throwaway world | `npm run e2e:server`, then `/board/<id>` with an id from `/api/campaigns` |
+| Try it, with Claude | `cp .env.example .env`, set `ANTHROPIC_API_KEY`, restart, open `/try` |
+| A text conversation in the terminal | `npm run sim` |
+
+## How it works
+
+### Architecture
+
+```mermaid
+flowchart LR
+  subgraph People
+    caller(["Caregiver who is sick"])
+    reps(["Replacement caregivers"])
+    family(["Client's family"])
+  end
+  subgraph Twilio
+    num["Phone number<br/>Calls API + async AMD"]
+    cr["ConversationRelay<br/>speech to text, text to speech"]
+  end
+  subgraph Server["Covered: one Node.js process"]
+    relay["Relay session<br/>one WebSocket per call"]
+    agent["Turn engine<br/>Claude + tools"]
+    coord["Coordinator<br/>rules, spend gate,<br/>compare-and-set booking"]
+    db[("SQLite<br/>event log")]
+    web["Web app<br/>Board, replay, receipt"]
+  end
+  claude["Claude (Anthropic)"]
+
+  caller -- calls --> num
+  num <--> cr
+  cr <-- text --> relay
+  relay <--> agent
+  agent <-- messages --> claude
+  agent -- tool calls --> coord
+  coord -- dial three at once --> num
+  num -- rings --> reps
+  num -- follow-up call --> family
+  coord --> db
+  db --> web
+```
+
+Twilio carries the audio; ConversationRelay turns speech into text and Covered's replies into a voice. Claude writes each reply and asks for actions through tools (`accept_shift`, `decline_shift`, `offer_partial`, ...). The tools, not the model, decide what is booked: the coordinator checks the rules, the spend, and whether the shift is still open, in one transaction.
+
+### One call-out, step by step
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant L as Lan (sick)
+  participant C as Covered
+  participant T as Twilio
+  participant M as Minh
+  participant R as Rosa
+  participant F as Family
+  L->>C: "I can't make Mrs. Alvarez's shift"
+  C->>C: Check rules, rank by drive time
+  par Three calls at once
+    C->>T: Call Minh
+    C->>T: Call Rosa
+    C->>T: Call Grace
+  end
+  T-->>C: Machine or person? (async AMD)
+  R->>C: "I can't do mornings"
+  M->>C: "Yes, I can take it"
+  C->>C: Book Minh (compare-and-set: one winner)
+  C->>R: One closing line, then hang up
+  C->>F: "Minh will be with Mrs. Alvarez at 8 a.m."
+  C->>L: "Good news: the shift is covered"
+```
+
+Until answering-machine detection says a person picked up (or gives no verdict in time), Covered acts on nothing the other end says. A machine gets a short message that names no client, caregiver or shift. More in [the Docs page](https://77-216-230-5.sslip.io/docs) and [docs/TWILIO_ARCHITECTURE.md](docs/TWILIO_ARCHITECTURE.md).
+
+## What is real today
+
+Covered is a hackathon entry on one server, with no customers yet. Every screen that shows a simulated run says "Simulated run".
+
+| Date | What happened | Build |
+|---|---|---|
+| 2026-12-13 | **First real call.** Covered rang the owner's own mobile; the owner answered as Minh and said yes. Median reply time 0.65 s over 2 turns, spend estimate $0.31. | `dba2cc4` |
+| 2026-12-17 | **Real phones, end to end.** The owner's two phones played Lan (in Vietnamese) and Minh. Filled 40 s after the call-out, which started 52 s into Lan's call. Two bugs found, each fixed with a test. | `22e14fd` |
+
+## Promises, and the tests that hold them
+
+These are enforced in code and tests, not only in copy:
+
+- **Covered says it is an AI** in its first sentence on every call, voicemails included.
+- **One booking wins.** Two yeses in the same second cannot both book (compare-and-set).
+- **Nothing is acted on before a person is confirmed.** A machine's words are dropped.
+- **Nothing says booked or covered before the record does.** Every number on screen comes from data, and what a caller said is shown only through one component that never treats it as markup.
+- **The bill is bounded.** Every round of calls is priced before it is dialed (see the limits below).
+
+Checks: `npm test` (vitest, about 1,890 tests), `npm run typecheck`, and after `npm run build`: `npm run e2e` (Playwright with axe, zoom to 200 %, reduced motion, keyboard, no JavaScript), `npm run lhci` (Lighthouse) and `npm run web:size` (JS budgets). CI runs all of them on every push.
+
+## Running it for real
+
+Real outbound calls happen only when `TELEPHONY=twilio` is set. The server refuses to start in that mode when a setting real calls need is missing or unsafe, and names the setting without printing its value.
+
+1. An ngrok static domain, and a Twilio account upgraded past trial (ConversationRelay does not run on trial accounts).
+2. In `.env`, fill in Twilio, Anthropic and `PUBLIC_BASE_URL`.
+3. `npm install && npm run seed && npm run dev`
+4. `ngrok http --url=<your-domain> 8080`
+5. Point your Twilio number's voice webhook to `https://<your-domain>/twiml/inbound` (POST), and call it.
+
+Run the offline proof before any real outbound call: `npx vitest run test/integration/fake-twilio.test.ts` and `npm run eval`. Production runs with Docker Compose and Caddy: see [`deploy/vps/`](deploy/vps).
+
+<details>
+<summary><strong>Limits that protect the bill</strong> (all settings, with defaults)</summary>
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -50,67 +200,14 @@ Covered places real outbound calls only when `TELEPHONY=twilio` is set. Anything
 | `TRY_PHONE_CALLS_PER_NUMBER_PER_DAY` | 2 | Phone runs one number may get per day, and never two at once |
 | `TRY_PHONE_CALLS_PER_DAY` | 10 | Phone runs per day, across everyone |
 
-Follow-up calls (family, callback, scheduler) are counted against the estimate but never blocked by it. The `/status` page (JSON at `/api/status`) shows the day's estimated spend against the ceiling. The estimates use the prices in `.env.example`, with their sources.
+Follow-up calls (family, callback, scheduler) are counted against the estimate but never blocked by it. The estimates use the prices in `.env.example`, with their sources.
 
-## What it is built with
+</details>
 
-- **Server:** Node 22.19+, TypeScript (ESM), Fastify 5 with WebSockets, `node:sqlite`, zod. One process: the campaign coordinator's timers live in it, ConversationRelay connects to it over a WebSocket, and its SQLite file sits on a persistent disk.
-- **Voice:** Twilio ConversationRelay for speech in and out, the Twilio Calls API with async AMD for outbound legs, and Claude (`claude-opus-5-5` by default, `LLM_MODEL`) for the conversation and its tools.
-- **Web:** React 19 and Vite, server-rendered. The Board, the replay and the receipt all fold the same event log with one pure function (`src/shared/board-reducer.ts`), so they cannot disagree.
-- **Tests:** vitest for the engine and the web app, Playwright with axe for end-to-end and accessibility, Lighthouse CI, and an offline fake Twilio for the real-call path.
+<details>
+<summary><strong>Running Lighthouse on Windows</strong></summary>
 
-| Folder | What is there |
-|---|---|
-| `src/coordination` | The campaign state machine: waves, holds, the race to book, wrap-ups, timers that survive a restart |
-| `src/conversation`, `src/relay`, `src/llm` | The voice agent: turn engine, ConversationRelay session, prompts, the lines Covered may say |
-| `src/tools` | The tools Claude can call on a call (`accept_shift`, `decline_shift`, `offer_partial`, ...) |
-| `src/domain`, `src/rules` | Shifts, caregivers, bookings, and the agency's rules |
-| `src/telephony` | The Twilio dialer and the fake one, behind one seam |
-| `src/tryit` | Try it: runs, limits, and the judge's side of Minh's call over a text socket |
-| `web/` | The landing page, the Board, the replay, Try it, the receipt, staff sign-in |
-| `docs/` | Design specs, plans, and every decision made along the way |
-| `deploy/vps/` | How the server runs in production (Docker Compose and Caddy) |
-
-## Run it locally
-
-You need Node 22.19 or later.
-
-**Without any accounts** (simulated, nothing is dialed, no Claude calls):
-
-```bash
-npm install
-npm run build && npm start
-```
-
-Then open `http://localhost:8080` (the `PORT` default) and visit `/` for the landing page, `/campaigns/cmp_demo_run/replay` for the recorded simulated run, and `/status` for service health.
-
-`/board/:id` needs a running campaign, and `npm start` does not create one. To see the Board, run `npm run build && npm run e2e:server` (a throwaway simulated world on `http://127.0.0.1:4173`, or `E2E_PORT`), then open `/board/<id>` with an id from `/api/campaigns`.
-
-**With Claude** (Try it and the text simulator): `cp .env.example .env`, set `ANTHROPIC_API_KEY`, then `npm run build && npm start` and open `/try`. For a text-only conversation in the terminal: `npm run sim`.
-
-**With a phone** (the inbound line):
-
-1. An ngrok static domain, and a Twilio account upgraded past trial (ConversationRelay does not run on trial accounts).
-2. In `.env`, fill in Twilio, Anthropic and `PUBLIC_BASE_URL`.
-3. `npm install && npm run seed && npm run dev`
-4. `ngrok http --url=<your-domain> 8080`
-5. Point your Twilio number's voice webhook to `https://<your-domain>/twiml/inbound` (POST).
-6. Call the number from the phone in `DEMO_CALLER_PHONE`.
-
-Run the offline proof before any real outbound call:
-
-```bash
-npx vitest run test/integration/fake-twilio.test.ts
-npm run eval
-```
-
-## Checks
-
-- Tests: `npm test` · Types: `npm run typecheck` · Latency report: `npm run report:latency`.
-- Web quality gates, after `npm run build`: `npm run web:size` (JS budgets), `npm run e2e` (Playwright and axe, with screenshots in `reports/ui-review/screens/`) and `npm run lhci` (Lighthouse CI).
-- CI (`.github/workflows/ci.yml`) runs all of them on every push and builds the container image on `main`.
-
-On Windows, `npm run lhci` needs `CHROME_PATH` set to Playwright's headless shell, as a Windows path with backslashes: Lighthouse cannot drive the full Chromium that Playwright installs, nor an installed Google Chrome (every page served with `Cross-Origin-Opener-Policy: same-origin`, which this app sends, fails with NO_NAVSTART). After `npx playwright install chromium`, in PowerShell:
+`npm run lhci` needs `CHROME_PATH` set to Playwright's headless shell: every page is served with `Cross-Origin-Opener-Policy: same-origin`, which the full Chromium and an installed Chrome fail on (NO_NAVSTART). After `npx playwright install chromium`, in PowerShell:
 
 ```powershell
 $env:CHROME_PATH = (Get-ChildItem "$env:LOCALAPPDATA\ms-playwright\chromium_headless_shell-*\chrome-headless-shell-win64\chrome-headless-shell.exe" | Select-Object -Last 1).FullName; npm run lhci
@@ -118,14 +215,37 @@ $env:CHROME_PATH = (Get-ChildItem "$env:LOCALAPPDATA\ms-playwright\chromium_head
 
 Linux and CI need nothing.
 
-## Honesty rules
+</details>
 
-These are enforced in code and tests, not only in copy:
+## Project map
 
-- Nothing says booked, covered or "hears" before the data shows it. "Real calls" appears only when a run's source is exactly `live`.
-- Every number on screen comes from data. Untrusted text (anything a caller said) renders only through one component that never treats it as markup.
-- Covered says it is an AI in its first sentence on every call, voicemails included.
-- The photos on the landing page are illustrations from Pexels. None of the people shown use Covered (credits in `docs/credits/photos.md`).
+| Built with | |
+|---|---|
+| Voice | Twilio ConversationRelay, Twilio Calls API with async AMD |
+| Conversation | Claude (`LLM_MODEL`, default `claude-opus-5-5`) with tools |
+| Server | Node 22.19+, TypeScript (ESM), Fastify 5 with WebSockets, `node:sqlite`, zod |
+| Web | React 19 and Vite, server-rendered; CSS modules, self-hosted fonts |
+| Tests | vitest, Playwright with axe, Lighthouse CI, an offline fake Twilio |
+
+| Folder | What is there |
+|---|---|
+| `src/coordination` | The campaign state machine: waves, holds, the race to book, wrap-ups, timers that survive a restart |
+| `src/conversation`, `src/relay`, `src/llm` | The voice agent: turn engine, ConversationRelay session, prompts, the lines Covered may say |
+| `src/tools` | The tools Claude can call on a call |
+| `src/domain`, `src/rules` | Shifts, caregivers, bookings, and the agency's rules |
+| `src/telephony` | The Twilio dialer and the fake one, behind one seam |
+| `src/tryit` | Try it: runs, limits, and Minh's side of the call over a text socket |
+| `web/` | The landing page, the Board, the replay, Try it, the receipt, Docs, staff sign-in |
+| `docs/` | Design specs, plans, and every decision made along the way |
+| `deploy/vps/` | How the server runs in production (Docker Compose and Caddy) |
+
+## Built for
+
+The [Twilio Voice AI Hackathon](https://www.twilio.com/), Track 1: The Voice AI Agent.
+
+## Privacy
+
+No analytics, no trackers, no call recording. A Try it run deletes itself after 7 days; a phone-mode number is erased when its run ends. The full account, read from the code, is on the [Privacy page](https://77-216-230-5.sslip.io/privacy); the [Terms](https://77-216-230-5.sslip.io/terms) say what this demo is and isn't for.
 
 ## License
 

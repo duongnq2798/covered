@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DURATION, EASING } from "../src/motion";
-import { markupColourViolations, monoOutsideDisclosures, motionViolations, namedColourViolations, orangeStateViolations, parseTokens, tsColourViolations, unstatedAnimations } from "./guards";
+import { markupColourViolations, motionViolations, namedColourViolations, parseTokens, tsColourViolations, unstatedAnimations } from "./guards";
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const TOKENS_FILE = join(SRC, "styles", "tokens.css");
@@ -27,50 +27,52 @@ const hex = (name: string) => {
   return v;
 };
 
-const LIGHT_SURFACES = ["paper", "surface", "sunken", "sunrise-wash", "sunrise-wash-deep"];
+const LIGHT_SURFACES = ["paper", "surface", "sunken", "wash", "wash-deep"];
 const LIGHT_TEXT = ["ink", "muted", "covered", "alert"];
 const LIGHT_EDGES = ["line-strong", "focus", "covered", "alert"];
-/** --sunrise is text only on these (spec §3.0): 4.88 on paper, 5.18 on white, 4.68 on the peach band. */
-const SUNRISE_GROUNDS = ["paper", "surface", "sunrise-wash"];
-const EMBER_TEXT = ["on-ember", "ember-accent", "on-ember-muted"];
-const ON_FILLS: [string, string][] = [["on-ink", "ink"], ["on-covered", "covered"], ["on-alert", "alert"], ["on-sunrise", "sunrise"], ["on-spark", "spark"]];
-const TEXT_TOKENS = new Set([...LIGHT_TEXT, "sunrise", ...EMBER_TEXT, ...ON_FILLS.map(([t]) => t)]);
+/** --accent is text only on these (design/v2/c): 5.41 on paper, 5.69 on the receipt's paper, 5.27 on the wash. */
+const ACCENT_GROUNDS = ["paper", "surface", "wash"];
+/** A tray is ground only; the text on it is --ink or --muted (tokens.css). */
+const TRAYS = ["tray-leaf", "tray-sun", "tray-sky"];
+const DEEP_TEXT = ["on-deep", "deep-accent", "on-deep-muted"];
+const ON_FILLS: [string, string][] = [["on-ink", "ink"], ["on-covered", "covered"], ["on-alert", "alert"], ["on-accent", "accent"], ["on-leaf", "leaf"]];
+const TEXT_TOKENS = new Set([...LIGHT_TEXT, "accent", ...DEEP_TEXT, ...ON_FILLS.map(([t]) => t)]);
 
 function pairs(fg: string[], bg: string[]) {
   return fg.flatMap((f) => bg.map((b) => ({ pair: `--${f} on --${b}`, ratio: Math.round(contrast(hex(f), hex(b)) * 100) / 100 })));
 }
 
-describe("the §3.0 palette (spec 2b §3.0, ruling 15)", () => {
+describe("the receipt palette (design/v2/c, picked 2026-12-17)", () => {
   it("keeps the approved colours verbatim", () => {
     expect(Object.fromEntries(BRAND.map((n) => [n, hex(n)]))).toEqual({
-      ink: "#0F1B2D", paper: "#FAF8F3", covered: "#0E6B50", sunrise: "#C2410C", alert: "#C42B3B",
+      ink: "#121B10", paper: "#FAF7EF", covered: "#3C5708", accent: "#516F05", alert: "#BE2323",
     });
-    expect(Object.fromEntries(["surface", "sunrise-wash", "spark", "ember", "ember-accent"].map((n) => [n, hex(n)]))).toEqual({
-      surface: "#FFFFFF", "sunrise-wash": "#FFF1E6", spark: "#F26B1D", ember: "#3A1206", "ember-accent": "#FF8A4C",
+    expect(Object.fromEntries(["surface", "wash", "wash-deep", "leaf", "deep", "deep-accent"].map((n) => [n, hex(n)]))).toEqual({
+      surface: "#FFFDF7", wash: "#F2F6E6", "wash-deep": "#E5EED0", leaf: "#D4E8A9", deep: "#182315", "deep-accent": "#C2DE8C",
     });
   });
 
   it.each([
-    ["on-sunrise", "sunrise", "5.18"], ["sunrise", "paper", "4.88"], ["sunrise", "sunrise-wash", "4.68"],
-    ["on-spark", "spark", "5.68"], ["on-ember", "ember", "16.5"], ["ember-accent", "ember", "7.09"],
-  ])("--%s on --%s measures the %s:1 that spec §3.0 states", (fg, bg, stated) => {
+    ["on-accent", "accent", "5.79"], ["accent", "paper", "5.41"], ["accent", "wash", "5.27"],
+    ["on-leaf", "leaf", "13.37"], ["on-deep", "deep", "15.20"], ["deep-accent", "deep", "10.95"],
+  ])("--%s on --%s measures %s:1", (fg, bg, stated) => {
     expect(contrast(hex(fg), hex(bg)).toFixed(stated.split(".")[1]!.length)).toBe(stated);
   });
 
   it("gives every text token at least 4.5:1 on every surface it can sit on", () => {
     const failing = [
-      ...pairs(LIGHT_TEXT, LIGHT_SURFACES), ...pairs(["sunrise"], SUNRISE_GROUNDS), ...pairs(EMBER_TEXT, ["ember"]),
+      ...pairs(LIGHT_TEXT, LIGHT_SURFACES), ...pairs(["accent"], ACCENT_GROUNDS), ...pairs(DEEP_TEXT, ["deep"]), ...pairs(["ink", "muted"], TRAYS),
     ].filter((p) => p.ratio < 4.5);
     expect(failing).toEqual([]);
   });
 
-  it("gives body text at least 7:1 on the page, the band and the dark band", () => {
-    for (const bg of ["paper", "sunrise-wash", "sunrise-wash-deep"]) expect(contrast(hex("ink"), hex(bg)), bg).toBeGreaterThanOrEqual(7);
-    expect(contrast(hex("on-ember"), hex("ember"))).toBeGreaterThanOrEqual(7);
+  it("gives body text at least 7:1 on the page, the bands and the dark band", () => {
+    for (const bg of ["paper", "wash", "wash-deep"]) expect(contrast(hex("ink"), hex(bg)), bg).toBeGreaterThanOrEqual(7);
+    expect(contrast(hex("on-deep"), hex("deep"))).toBeGreaterThanOrEqual(7);
   });
 
   it("gives control borders, the focus ring and state edges at least 3:1", () => {
-    const failing = [...pairs(LIGHT_EDGES, LIGHT_SURFACES), ...pairs(["ember-accent"], ["ember"])].filter((p) => p.ratio < 3);
+    const failing = [...pairs(LIGHT_EDGES, LIGHT_SURFACES), ...pairs(["deep-accent"], ["deep"])].filter((p) => p.ratio < 3);
     expect(failing).toEqual([]);
   });
 
@@ -79,35 +81,9 @@ describe("the §3.0 palette (spec 2b §3.0, ruling 15)", () => {
     expect(failing).toEqual([]);
   });
 
-  it("never lets --sunrise be text on --sunken or the deep wash, and never puts white on --spark (why those rules exist)", () => {
-    expect(contrast(hex("sunrise"), hex("sunken"))).toBeLessThan(4.5);
-    expect(contrast(hex("sunrise"), hex("sunrise-wash-deep"))).toBeLessThan(4.5);
-    expect(contrast(hex("on-sunrise"), hex("spark"))).toBeLessThan(4.5);
-    expect(contrast("#FFFFFF", "#FF6719")).toBeLessThan(3); // writesonic's own orange under a white label: ruling 15's reason
-  });
-});
-
-describe("orange never means a state (spec §3.0, ruling B16)", () => {
-  const sheets = walkAll(SRC, /\.css$/);
-  it("paints no state-keyed rule with --sunrise, --spark or --ember-accent", () => {
-    expect(sheets.flatMap((f) => orangeStateViolations(readFileSync(f, "utf8")).map((v) => `${relative(SRC, f)}: ${v}`))).toEqual([]);
-  });
-  it("catches planted violations and passes the allowed ones", () => {
-    expect(orangeStateViolations('.a[data-tone="live"] { color: var(--sunrise); }')).toEqual(['.a[data-tone="live"]']);
-    expect(orangeStateViolations('.b[data-state="ringing"] svg { border-color: var(--spark); }')).toEqual(['.b[data-state="ringing"] svg']);
-    expect(orangeStateViolations('.c[data-covered="true"] { background: var(--sunrise); } .d[data-tone="good"] { color: var(--covered); }')).toEqual([]);
-  });
-});
-
-describe("Geist Mono only inside the disclosures (spec §3.0, §3.5)", () => {
-  // tokens.css declares --font-mono; fonts.css declares the face. Neither sets a rule's type.
-  const sheets = walkAll(SRC, /\.css$/).filter((f) => !/styles[\\/](?:tokens|fonts)\.css$/.test(f));
-  it("sets no rule in Geist Mono outside [data-technical] or [data-engineers]", () => {
-    expect(sheets.flatMap((f) => monoOutsideDisclosures(readFileSync(f, "utf8")).map((v) => `${relative(SRC, f)}: ${v}`))).toEqual([]);
-  });
-  it("catches planted violations and passes the allowed ones", () => {
-    expect(monoOutsideDisclosures(".a { font-family: var(--font-mono); } @media (min-width: 1px) { .b { font: 400 1rem/1 var(--font-mono); } }")).toEqual([".a", ".b"]);
-    expect(monoOutsideDisclosures("[data-technical] .voice-machine, [data-engineers] > .body { font-family: var(--font-mono); } .c { font-variant-numeric: tabular-nums; }")).toEqual([]);
+  it("never puts white on --leaf, which is why --on-leaf is ink (and the light text never sits on the dark band's ground)", () => {
+    expect(contrast(hex("on-accent"), hex("leaf"))).toBeLessThan(3);
+    expect(contrast(hex("muted"), hex("deep"))).toBeLessThan(4.5);
   });
 });
 
@@ -142,9 +118,9 @@ describe("tokens replace the palette (no colour may creep in)", () => {
 });
 
 const WEB = fileURLToPath(new URL("../", import.meta.url));
-const BRAND = ["ink", "paper", "covered", "sunrise", "alert"];
+const BRAND = ["ink", "paper", "covered", "accent", "alert"];
 // Tokens that repeat a brand hex literally must keep equalling their source.
-const REPEATS: Record<string, string> = { focus: "ink", "on-ink": "paper", "on-covered": "paper", "on-spark": "ink" };
+const REPEATS: Record<string, string> = { "on-ink": "paper", "on-covered": "paper", "on-deep": "paper", "on-leaf": "ink" };
 
 function walkAll(dir: string, re: RegExp): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -264,7 +240,7 @@ describe("no raw colour anywhere in web (ruling W2)", () => {
 
   it("uses only brand hex values in index.html and public svgs", () => {
     expect(markup.length).toBeGreaterThan(1);
-    expect(markup.flatMap((f) => markupColourViolations(readFileSync(f, "utf8"), brand).map((v) => `${relative(WEB, f)}: ${v}`))).toEqual([]);
+    expect(markup.flatMap((f) => markupColourViolations(readFileSync(f, "utf8"), brand).map((v) => `${relative(WEB, f).replace(/\\/g, "/")}: ${v}`))).toEqual([]);
   });
 
   it("catches planted violations", () => {
@@ -277,8 +253,8 @@ describe("no raw colour anywhere in web (ruling W2)", () => {
     expect(namedColourViolations(".a { border: 1px solid rebeccapurple; background: linear-gradient(white, var(--paper)); }")).not.toEqual([]);
     expect(namedColourViolations(".a { background: color-mix(in srgb, var(--ink), #fff 10%); }")).not.toEqual([]);
     expect(namedColourViolations(".a { color: currentColor; background: transparent; border-color: var(--red-zone); outline: none; }")).toEqual([]);
-    expect(markupColourViolations('<path fill="#0F1B2D"/>', brand)).toEqual([]);
-    expect(markupColourViolations('<path fill="#0F1B2E"/>', brand)).not.toEqual([]);
+    expect(markupColourViolations('<path fill="#121B10"/>', brand)).toEqual([]);
+    expect(markupColourViolations('<path fill="#121B11"/>', brand)).not.toEqual([]);
     expect(markupColourViolations('<meta content="#FFF">', brand)).not.toEqual([]);
     expect(markupColourViolations('<path fill="red"/>', brand)).not.toEqual([]);
   });

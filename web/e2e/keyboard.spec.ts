@@ -33,25 +33,47 @@ test("the landing starts with a skip link, and every tab stop draws a focus ring
   expect(stops.filter((s) => !s.ring)).toEqual([]);
 });
 
-test("the engineers' disclosure is a control: reached by Tab, opened and closed by Enter, with a ring and a turning arrow", async ({ page }) => {
+test("the promise tabs follow the keyboard: one tab stop, arrows, Home and End, each with a ring", async ({ page }) => {
   await page.goto("/");
   await ready(page, "/");
-  const box = page.locator("#books details[data-engineers]");
-  const summary = box.locator("summary");
-  await expect(summary.locator("svg[data-glyph='arrow']")).toBeVisible();
-  await page.locator("#books h2").scrollIntoViewIfNeeded();
-  // Tab to it from the 04 heading's neighbourhood, so the stop is reached the way a keyboard user reaches it.
-  await page.evaluate(() => (document.querySelector("#books [aria-label='Who hears back']") as HTMLElement | null)?.setAttribute("tabindex", "-1"));
-  await page.locator("#books [aria-label='Who hears back']").focus();
+  const list = page.getByRole("tablist", { name: "What can go wrong on a call" });
+  await list.scrollIntoViewIfNeeded();
+  const tab = (name: string) => list.getByRole("tab", { name });
+  await tab("Two yeses").focus();
+  const ring = () => page.evaluate(() => { const cs = getComputedStyle(document.activeElement!); return cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2; });
+  expect(await ring()).toBe(true);
+  await expect(page.getByRole("tabpanel")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await expect(tab("A voicemail")).toBeFocused();
+  await expect(tab("A voicemail")).toHaveAttribute("aria-selected", "true");
+  expect(await ring()).toBe(true);
+  await page.keyboard.press("End");
+  await expect(tab("Before the data")).toBeFocused();
+  await page.keyboard.press("ArrowRight"); // wraps
+  await expect(tab("Two yeses")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tab("Before the data")).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(tab("Two yeses")).toBeFocused();
+  // Tab leaves the list for the open panel: one stop for the whole list.
   await page.keyboard.press("Tab");
-  await expect(summary).toBeFocused();
+  await expect(page.getByRole("tabpanel")).toBeFocused();
+});
+
+test("a question opens and closes by Enter, with a ring and a turning arrow", async ({ page }) => {
+  await page.goto("/");
+  await ready(page, "/");
+  const box = page.locator("#faq details").first();
+  const summary = box.locator("summary");
+  await summary.scrollIntoViewIfNeeded();
+  await summary.focus();
   const ring = await summary.evaluate((el) => { const cs = getComputedStyle(el); return cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) >= 2; });
   expect(ring).toBe(true);
   const turn = () => summary.locator("svg").evaluate((el) => getComputedStyle(el).transform);
   const closed = await turn();
   await page.keyboard.press("Enter");
   await expect(box).toHaveAttribute("open", "");
-  expect(await turn()).not.toBe(closed);
+  await expect.poll(turn).not.toBe(closed);
   await page.keyboard.press("Enter");
   await expect(box).not.toHaveAttribute("open", "");
 });

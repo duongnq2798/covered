@@ -1,0 +1,93 @@
+/* The recorded run playing in the Board's own frame, with its slider and its event list. */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+.frame {
+  position: relative;
+}
+/* The run's sentence ("Simulated run: …"), as the slider's caption. */
+.caption {
+  margin-block-start: calc(-1 * var(--space-2));
+}
+/* Phase tabs (spec §3.5 gallery): the word, then its time; the current step is filled, by state, not by hover. On a phone
+   they share the band's width under the window; wide, they sit at the right of the band's header. */
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.phases > * {
+  flex: 1 1 auto;
+}
+@media (min-width: 40rem) {
+  .phases > * {
+    flex: none;
+  }
+}
+.phase {
+  display: grid;
+  align-content: center;
+  gap: 0;
+  min-block-size: 44px;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+}
+.phaseWord { font-size: var(--step-small); font-weight: 600; }
+.phase time { font-size: var(--step-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase[aria-current="step"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.phase[aria-current="step"] time { color: var(--on-ink); }
+
+/* The event list. Every row is always there; rows the playhead has not reached are invisible, so the height is constant. */
+.events summary {
+  cursor: pointer;
+  font-size: var(--step-small);
+  font-weight: 600;
+  padding-block: var(--space-2);
+}
+.eventsOpen {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Under reduced motion the list is simply open, from the first paint. */
+  .events {
+    display: none;
+  }
+  .eventsOpen {
+    display: grid;
+    gap: var(--space-3);
+  }
+}
+.rows {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  list-style: none;
+  font-size: var(--step-small);
+}
+.rows li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+@media (max-width: 22em) {
+  .rows li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+}
+.rows li[data-reached="false"] {
+  visibility: hidden;
+}
+.rows time {
+  color: var(--muted);
+}

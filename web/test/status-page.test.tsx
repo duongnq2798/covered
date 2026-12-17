@@ -101,7 +101,7 @@ describe("LiveLine", () => {
   it("the whole landing says no 'Live' anywhere when no real call exists", async () => {
     const { container } = render(<LandingPage liveLine={<LiveLine fetchImpl={serve(EMPTY)} />} />);
     await settle();
-    expect(container.textContent).not.toMatch(/\blive\b/i);
+    expect(container.textContent!.match(/\blive\b/gi)).toBeNull();
   });
 
   it("stays silent for a last-call time it cannot read", async () => {

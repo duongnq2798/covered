@@ -4,15 +4,20 @@ test.use({ javaScriptEnabled: false });
 
 test("the landing reads whole without JavaScript", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Call in sick. Go back to bed." })).toBeVisible();
-  await expect(page.getByText("Simulated run", { exact: false }).first()).toBeVisible();
-  for (const n of ["01 Hears", "02 Chooses", "03 Calls", "04 Books and tells"]) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("table")).toBeVisible();
-  // The proof band's number (the page-wide proof line also carries data-proof, so the band is named).
-  await expect(page.locator("#proof [data-proof]")).toHaveText("Covered in 18 seconds");
+  await expect(page.getByRole("heading", { level: 1, name: "Every call-out leaves a receipt." })).toBeVisible();
+  // The receipt is in the HTML, every step of it, with its total.
+  const receipt = page.getByRole("article", { name: "Receipt" });
+  await expect(receipt.getByText("Simulated run", { exact: true })).toBeVisible();
+  await expect(receipt.getByRole("list").getByRole("listitem")).toHaveCount(13);
+  await expect(receipt.getByText("Covered in", { exact: true })).toBeVisible();
+  for (const h of ["1. Three phones ring at once.", "2. Your rules choose who.", "3. Everyone hears the right thing.", "4. When a call goes wrong.", "5. One log behind every screen."]) {
+    await expect(page.getByRole("heading", { level: 2, name: h })).toBeVisible();
+  }
+  // The ranking is a real table, and every promise with its test is open: the tabs arrive with JavaScript.
+  await expect(page.getByRole("table").first()).toBeVisible();
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  for (const name of ["Two yeses", "A voicemail", "Over budget", "Before the data"]) await expect(page.getByRole("group", { name })).toBeVisible();
   await expect(page.getByText("Built on Twilio ConversationRelay", { exact: false })).toBeVisible();
-  // The recorded run is in the HTML: the replay is a page of its own, the landing already has every event.
-  await expect(page.getByText("Booked Minh for Mrs. Alvarez.").first()).toBeAttached();
   // Without JavaScript the run stays on its first frame, and the list says so instead of claiming every event.
   await expect(page.getByText(/^Events so far · \d+ of \d+$/)).toBeVisible();
 });

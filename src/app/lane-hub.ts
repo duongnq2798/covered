@@ -17,7 +17,7 @@ export class LaneHub {
   private coordinator: HubCoordinator | null = null;
   private readonly entries = new Map<string, Entry>();
 
-  constructor(private readonly d: { dialer: Pick<TwilioDialer, "leaveMessage" | "hangup">; agency: string; voice: RelayVoice; log: MiniLog; graceMs?: number;
+  constructor(private readonly d: { dialer: Pick<TwilioDialer, "leaveMessage" | "hangup"> & Partial<Pick<TwilioDialer, "assumeHuman">>; agency: string; voice: RelayVoice; log: MiniLog; graceMs?: number;
     /** A judge's own phone: a machine there gets no message, only a hang-up. */
     silentOnMachine?: (attemptId: string) => boolean;
   }) {}
@@ -69,6 +69,11 @@ export class LaneHub {
       // Kept a while so a relay that connects late is still refused; the dialer's end (forget) normally removes it first.
       this.expireSoon(lane.attemptId, e);
     }
+  }
+
+  /** The person answered with a short greeting before AMD decided: the dialer takes the leg as a person's. */
+  greeted(attemptId: string): void {
+    void this.d.dialer.assumeHuman?.(attemptId);
   }
 
   forget(attemptId: string): void {

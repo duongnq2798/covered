@@ -9,7 +9,10 @@ export type PageRoute =
   | { name: "invite"; token: string }
   | { name: "try" }
   | { name: "tryRun"; runId: string }
-  | { name: "receipt"; runId: string };
+  | { name: "receipt"; runId: string }
+  | { name: "docs" }
+  | { name: "privacy" }
+  | { name: "terms" };
 
 /** Engine campaign ids are `cmp_<uuid>`; the recorded landing run is `cmp_demo_run`. Nothing else may reach a page. */
 export const CAMPAIGN_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -39,6 +42,9 @@ export const PAGE_DEFS: readonly PageDef[] = [
   { name: "try", pattern: /^\/try$/, path: () => "/try" },
   { name: "tryRun", pattern: /^\/try\/([^/]+)$/, path: (id) => `/try/${id}`, param: { key: "runId", valid: RUN_ID } },
   { name: "receipt", pattern: /^\/r\/([^/]+)$/, path: (id) => `/r/${id}`, param: { key: "runId", valid: RUN_ID } },
+  { name: "docs", pattern: /^\/docs$/, path: () => "/docs" },
+  { name: "privacy", pattern: /^\/privacy$/, path: () => "/privacy" },
+  { name: "terms", pattern: /^\/terms$/, path: () => "/terms" },
 ];
 
 export function matchPage(pathname: string): PageRoute | null {
@@ -71,6 +77,9 @@ export const paths = {
   try: (): string => pathOf("try")(""),
   tryRun: (runId: string): string => pathOf("tryRun")(runId),
   receipt: (runId: string): string => pathOf("receipt")(runId),
+  docs: (): string => pathOf("docs")(""),
+  privacy: (): string => pathOf("privacy")(""),
+  terms: (): string => pathOf("terms")(""),
 };
 
 /** The recorded run's id (same as recorded-run.ts's DEMO_RUN_ID; this file imports nothing). */
@@ -87,7 +96,7 @@ export function pageFile(route: PageRoute | null): string {
     case "landing": return "index.html";
     case "replay": return route.campaignId === RECORDED_RUN ? "replay-recorded.html" : "replay.html";
     case "signIn": return "sign-in.html";
-    case "board": case "status": case "invite": case "try": return `${route.name}.html`;
+    case "board": case "status": case "invite": case "try": case "docs": case "privacy": case "terms": return `${route.name}.html`;
     case "tryRun": return "try-run.html";
     case "receipt": return "receipt.html";
     default: { const unreachable: never = route; return unreachable; }

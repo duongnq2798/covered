@@ -41,14 +41,17 @@ test.describe("with motion allowed", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("the landing run: every animation is a state change", async ({ page }) => {
-    test.setTimeout(75_000);
+    test.setTimeout(90_000);
     await watchStateChanges(page);
     await page.goto("/");
     await ready(page, "/");
+    // The receipt's ticks run once it is on screen (the first screen); then the run plays once scrolled to.
+    await page.waitForTimeout(2_000);
+    await page.locator("[data-frame]").scrollIntoViewIfNeeded();
     // The recorded run lasts 28.5 s (its last event is at 10:02:28.5): 29 s plays all of it once, the tail included.
     await page.waitForTimeout(29_000);
     const log = await readStateLog(page);
-    expect(log.animations.map((a) => a.name)).toEqual(expect.arrayContaining([expect.stringMatching(/settle/), expect.stringMatching(/ring/)]));
+    expect(log.animations.map((a) => a.name)).toEqual(expect.arrayContaining([expect.stringMatching(/tick/), expect.stringMatching(/settle/), expect.stringMatching(/ring/)]));
     expect(unexplained(log)).toEqual([]);
   });
 

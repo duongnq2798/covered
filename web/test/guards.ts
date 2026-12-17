@@ -131,31 +131,3 @@ export function unstatedAnimations(cssText: string): string[] {
   }
   return bad;
 }
-
-const STATE_KEY = /\[data-(?:tone|state|roster-state|lit)\b/;
-const ORANGE = /var\(--(?:sunrise|spark|ember-accent)\)/;
-
-/** Spec §3.0: green and red mean states, orange never does. A rule keyed to a state must not paint with an orange token. */
-export function orangeStateViolations(cssText: string): string[] {
-  const css = withoutKeyframes(stripComments(cssText)).replace(/@(?:media|supports|container|layer)[^{]*\{/g, "");
-  const bad: string[] = [];
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!ORANGE.test(m[2]!)) continue;
-    for (const sel of splitTop(m[1]!.trim(), /,/)) if (STATE_KEY.test(sel)) bad.push(sel.trim());
-  }
-  return bad;
-}
-
-const DISCLOSURE = /\[data-(?:technical|engineers)\]/;
-const MONO_FONT = /font(?:-family)?\s*:[^;]*(?:var\(--font-mono\)|Geist Mono)/;
-
-/** Spec §3.0: Geist Mono only inside the Technical details and For engineers disclosures. */
-export function monoOutsideDisclosures(cssText: string): string[] {
-  const css = withoutKeyframes(stripComments(cssText)).replace(/@(?:media|supports|container|layer)[^{]*\{/g, "");
-  const bad: string[] = [];
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!MONO_FONT.test(m[2]!)) continue;
-    for (const sel of splitTop(m[1]!.trim(), /,/)) if (!DISCLOSURE.test(sel)) bad.push(sel.trim());
-  }
-  return bad;
-}

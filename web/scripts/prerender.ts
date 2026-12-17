@@ -7,7 +7,7 @@ import { FIRST_PAINT_FONTS } from "./fonts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-/** Preload links for the two Geist weights the first screen uses (ruling W12), plus a page's own, from the hashed asset names. */
+/** Preload links for the faces every first screen uses (ruling W12), plus a page's own, from the hashed asset names. */
 export function fontPreloads(assetNames: string[], extra: readonly string[] = []): string {
   return [...FIRST_PAINT_FONTS, ...extra].map((name) => {
     const file = assetNames.find((a) => a.startsWith(`${name}-`) && a.endsWith(".woff2"));
@@ -101,7 +101,7 @@ export const ROUTE_PAGES: readonly { file: string; chunk: string; prerender?: { 
   // Its loading state is fixed words (the five terms and the latency hint), never a value it has not read.
   { file: "status.html", chunk: "src/pages/status-page.tsx", prerender: { path: paths.status(), title: "Status · Covered" } },
   // The recorded run ships with the app: its first second is the same for everyone, so it is honest HTML.
-  { file: "replay-recorded.html", chunk: "src/pages/replay-page.tsx", prerender: { path: paths.replay(DEMO_RUN_ID), title: "Replay · Simulated run · Covered", fonts: ["geist-mono-latin-400-normal"] } },
+  { file: "replay-recorded.html", chunk: "src/pages/replay-page.tsx", prerender: { path: paths.replay(DEMO_RUN_ID), title: "Replay · Simulated run · Covered", fonts: ["dm-mono-latin-400-normal"] } },
   { file: "replay.html", chunk: "src/pages/replay-page.tsx" },
   { file: "board.html", chunk: "src/pages/board-page.tsx" },
   { file: "sign-in.html", chunk: "src/pages/sign-in-page.tsx" },
@@ -109,6 +109,10 @@ export const ROUTE_PAGES: readonly { file: string; chunk: string; prerender?: { 
   { file: "try.html", chunk: "src/tryit/try-card-page.tsx" },
   { file: "try-run.html", chunk: "src/tryit/try-run-page.tsx" },
   { file: "receipt.html", chunk: "src/tryit/receipt-page.tsx" },
+  // Fixed words, the same for everyone: honest HTML that reads without JavaScript.
+  { file: "docs.html", chunk: "src/pages/doc-page.tsx", prerender: { path: paths.docs(), title: "Docs · Covered" } },
+  { file: "privacy.html", chunk: "src/pages/doc-page.tsx", prerender: { path: paths.privacy(), title: "Privacy · Covered" } },
+  { file: "terms.html", chunk: "src/pages/doc-page.tsx", prerender: { path: paths.terms(), title: "Terms · Covered" } },
 ];
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -129,7 +133,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 
   /** One page's HTML: its prerendered markup (none for a shell) and its head links. */
   const page = async (pre: { path: string; title?: string; fonts?: readonly string[] } | null, routeLinks: string): Promise<string> => {
-    // The replay's first frame sets its times in Geist Mono: found only once the CSS applied, it swapped in late (a relayout).
+    // The replay's first frame sets its times in DM Mono: found only once the CSS applied, it swapped in late (a relayout).
     const fonts = fontPreloads(assets, pre?.fonts);
     const path = pre?.path ?? null;
     const markup = path === null ? "" : await render(path);
@@ -144,7 +148,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     return html;
   };
 
-  const out: [string, string][] = [["index.html", await page({ path: "/" }, "")], ["app.html", await page(null, "")]];
+  const out: [string, string][] = [["index.html", await page({ path: "/", fonts: ["dm-mono-latin-400-normal"] }, "")], ["app.html", await page(null, "")]];
   for (const r of ROUTE_PAGES) out.push([r.file, await page(r.prerender ?? null, routeHead(manifest, r.chunk))]);
   for (const [file, html] of out) writeFileSync(join(dist, file), html);
   console.log(`prerender: ${out.map(([file, html]) => `${file} ${Math.round(html.length / 1024)} kB`).join(", ")}`);

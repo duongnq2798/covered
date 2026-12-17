@@ -1,28 +1,34 @@
 import { foldEvents } from "@shared/board-reducer";
 import type { CampaignEvent } from "@shared/events";
 import type { RecordedRun } from "@shared/recorded-run";
-import { render, screen, within } from "@testing-library/react";
-import { readFileSync } from "node:fs";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { voicemailLine, wrapUpLine } from "../../src/conversation/lane-lines";
+import { lines as coordinatorLines } from "../../src/coordination/lines";
 import { callPath, firstWaveSize } from "../src/landing/call-path";
+import { REAL_CALLS, REPO_URL, TEST_COUNTS } from "../src/landing/evidence";
+import { MORE_PROMISES, PROMISES } from "../src/landing/promise-tests";
 import { LandingSections } from "../src/landing/sections";
-import { clockTime } from "../src/lib/format";
 import { demoRun } from "../src/runs/demo-run";
 import { PRIVACY_FACT } from "../src/ui/site-footer";
-import { plainLanguageViolations } from "../src/words/plain-language";
+import { SOURCE_LABEL } from "../src/ui/source-label";
 import { SUGGESTION_STATUS } from "../src/words/vocabulary";
 
 const NBSP = String.fromCharCode(0xa0);
+const ROOT = join(__dirname, "..", "..");
 const board = foldEvents(demoRun.events);
-const at = (iso: string) => clockTime(iso, demoRun.tz, { seconds: true });
 
 /** The same run with some events rewritten: the copy has to follow the data, not the words in the source. */
 function altered(change: (events: CampaignEvent[]) => CampaignEvent[], over: Partial<RecordedRun> = {}): RecordedRun {
   return { ...demoRun, ...over, events: change(structuredClone(demoRun.events)) };
 }
-/** Everything from the booking on moves `ms` later: the fill takes longer, nothing else changes. */
-const slowFill = (ms: number) => altered((events) => events.map((e) => (e.id >= 25 ? { ...e, at: new Date(Date.parse(e.at) + ms).toISOString() } : e)));
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+});
+afterEach(() => vi.unstubAllGlobals());
 
 describe("callPath", () => {
   it("lights only the steps this run has evidence for, and says a simulated run was not timed", () => {
@@ -49,308 +55,274 @@ describe("callPath", () => {
 
 const unbooked = altered((events) => events.filter((e) => e.type !== "shift.filled" && e.type !== "callout.update" && e.type !== "followup.planned"));
 const section = (id: string) => document.getElementById(id)!;
+/** The Limits list in "What is real today": the ul right under its heading. */
+const limits = () => within(section("evidence")).getByRole("heading", { level: 3, name: "Limits" }).nextElementSibling as HTMLElement;
+/** Our own words, without the run's text (every piece of run text is a <bdi>). */
+const ours = (root: Element) => {
+  const c = root.cloneNode(true) as Element;
+  c.querySelectorAll("bdi").forEach((n) => n.remove());
+  return c.textContent!;
+};
 
-describe("LandingSections: the §3.4 loop", () => {
-  it("runs in the spec's order, with the four stops linked from the intro", () => {
+describe("LandingSections: the receipt redesign", () => {
+  it("runs in the design's order, and has the targets the header and the proof line link to", () => {
     const { container } = render(<LandingSections run={demoRun} />);
-    expect([...container.querySelectorAll("section")].map((s) => s.id)).toEqual(
-      ["morning", "how-it-works", "hears", "chooses", "calls", "books", "proof", "why-covered", "built-for", "limits", "start"],
-    );
-    expect(screen.getByRole("heading", { level: 2, name: "Taking the message is the easy part. Covered does the rest." })).toBeTruthy();
-    const stops = within(screen.getByRole("list", { name: "What Covered does" })).getAllByRole("link");
-    expect(stops.map((a) => a.getAttribute("href"))).toEqual(["#hears", "#chooses", "#calls", "#books"]);
-    expect(within(stops[0]!.closest("li")!).getByText("Most phone lines stop here.")).toBeTruthy();
-    for (const n of ["01 Hears", "02 Chooses", "03 Calls", "04 Books and tells"]) expect(screen.getByText(n, { selector: ".eyebrow" })).toBeTruthy();
-  });
-
-  // Review round 1, ruling 5: spec §3.4 item 1 is one line with four numbered stops; the quotes live in the stops themselves.
-  it("keeps the intro to one line of four stops: no vignettes, no quotes", () => {
-    render(<LandingSections run={demoRun} />);
-    const intro = section("how-it-works");
-    const stops = within(screen.getByRole("list", { name: "What Covered does" })).getAllByRole("listitem");
-    expect(stops).toHaveLength(4);
-    expect(intro.querySelectorAll("figure, q, [data-vignette], [data-chip]")).toHaveLength(0);
-  });
-
-  // Polish round, item 1: a compact strip, each step a number, a title and one plain line; no step carries a pill.
-  it("gives every stop one plain line, taken from its own section's heading, and no pills", () => {
-    render(<LandingSections run={demoRun} />);
-    const stops = within(screen.getByRole("list", { name: "What Covered does" })).getAllByRole("listitem");
-    const lines = stops.map((li) => li.querySelectorAll("p"));
-    for (const ps of lines) expect(ps).toHaveLength(1);
-    expect(lines.map((ps) => ps[0]!.textContent)).toEqual(["Most phone lines stop here.", "It checks everyone against your rules.", "It calls three people at once.", "The first yes is booked."]);
-    for (const [i, id] of [[1, "chooses"], [2, "calls"], [3, "books"]] as const) {
-      expect(section(id).querySelector("h2")!.textContent).toContain(lines[i]![0]!.textContent);
+    const top = [...container.querySelectorAll(":scope > section")];
+    expect(top.map((s) => s.id)).toEqual(["calls", "rules", "hear", "tests", "built", "evidence", "faq", "try"]);
+    for (const s of top) {
+      expect(s.getAttribute("aria-labelledby"), s.id).toBe(`${s.id}-h`);
+      expect(s.querySelector(`h2#${s.id}-h`), s.id).not.toBeNull();
     }
-    const css = readFileSync(join(__dirname, "..", "src", "landing", "sections.module.css"), "utf8");
-    expect(css).not.toMatch(/\.marker\s*\{/);
+    expect(container.querySelectorAll("h1")).toHaveLength(0); // the hero has the page's one h1
   });
 
-  it("says Lan's reply at most once below the hero (the hero says it too)", () => {
-    const { container } = render(<LandingSections run={demoRun} />);
-    const reply = board.callerHears!.text;
-    expect(container.textContent!.split(reply).length - 1).toBeLessThanOrEqual(1);
-    // Numbers are joined to their units with no-break spaces (L5), so compare with plain ones.
-    expect(container.textContent!.replaceAll(" ", " ").split(board.followups.find((f) => f.kind === "family")!.line).length - 1).toBe(1);
-  });
-
-  it("opens with the morning: a photo and cards drawn from the run, labelled as an illustration", () => {
+  it("1: takes the count in its heading from the run's first wave, and plays the run in the Board's frame", () => {
     const { rerender } = render(<LandingSections run={demoRun} />);
-    const m = section("morning");
-    expect(within(m).getByText("At 5:02 a.m.", { selector: ".eyebrow" })).toBeTruthy();
-    expect(within(m).getByRole("heading", { level: 2, name: "One call, and the morning is handled." })).toBeTruthy();
-    const cards = within(m).getByRole("list", { name: "This run, card by card" });
-    const items = within(cards).getAllByRole("listitem").filter((li) => li.parentElement === cards);
-    expect(items).toHaveLength(3);
-    expect(items[0]!.textContent).toContain("Lan can't make it");
-    expect(items[0]!.textContent).toContain("Mrs. Alvarez");
-    expect(items[1]!.textContent).toContain("Called three people at once");
-    for (const name of ["Minh", "Grace", "Rosa"]) expect(items[1]!.textContent).toContain(name);
-    expect(items[2]!.textContent).toContain(`Covered in 18${NBSP}seconds`);
-    expect(items[2]!.textContent).toContain("Sofia will hear who is coming.");
-    expect(m.querySelector("figcaption")!.textContent).toBe("Photo: an illustration from Pexels, not someone in this run. The cards come from the simulated run below: no phone rang.");
-    rerender(<LandingSections run={unbooked} />);
-    expect(within(section("morning")).getByRole("list", { name: "This run, card by card" }).children).toHaveLength(2);
-    expect(section("morning").textContent).not.toMatch(/Covered in|will hear/);
+    expect(section("calls").querySelector("#calls-h")!.textContent).toBe("1. Three phones ring at once.");
+    expect(section("calls").querySelector("[data-frame]")).not.toBeNull();
+    expect(within(section("calls")).getByRole("slider")).toBeTruthy();
+    rerender(<LandingSections run={altered((events) => events.filter((e) => !(e.type === "attempt.dialing" && e.attemptId === "att_3")))} />);
+    expect(section("calls").querySelector("#calls-h")!.textContent).toBe("1. Two phones ring at once.");
+    expect(section("calls").textContent).toContain("The best two, together, chosen by your rules.");
+    rerender(<LandingSections run={altered((events) => events.filter((e) => !(e.type === "attempt.dialing" && e.attemptId !== "att_1")))} />);
+    expect(section("calls").querySelector("#calls-h")!.textContent).toBe("1. The best person's phone rings first.");
   });
 
-  it("01 shows only what the run recorded (ruling B20), not the end of the story", () => {
+  it("1: keeps every other section when the run cannot be drawn", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(<LandingSections run={{ ...demoRun, tz: "Not/A_Zone" }} />);
+      expect(within(section("calls")).getByText("The run can't be drawn")).toBeTruthy();
+      expect(section("calls").querySelector("[role='alert']")).not.toBeNull();
+      expect(section("calls").querySelector("[data-frame]")).toBeNull();
+      expect(container.querySelectorAll(":scope > section")).toHaveLength(8);
+      expect(within(section("try")).getByRole("link", { name: "See a morning, start to finish" })).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("2: ranks the people called first from the run, says how many more are behind them, and who needs your OK", () => {
     render(<LandingSections run={demoRun} />);
-    const s = section("hears");
-    expect(s.textContent).toContain("Called in sick");
-    expect(s.textContent).toContain(`5:02${NBSP}a.m.`);
-    expect(s.textContent).not.toContain(board.callerHears!.text); // Lan's reply comes after the booking: 04 tells it
-    expect(s.querySelector(".voice-human")).toBeNull(); // the run holds no words Lan said
+    const s = section("rules");
+    expect(within(s).getByText("Who to call for Mrs. Alvarez, and why")).toBeTruthy();
+    const first = within(s).getByRole("table", { name: "Called first" });
+    const wave = board.lanes.filter((l) => l.wave === 1).sort((a, b) => a.rank - b.rank);
+    const rows = within(first).getAllByRole("row").slice(1);
+    expect(rows.slice(0, wave.length).map((r) => r.querySelector("th")!.textContent)).toEqual(wave.map((l) => l.firstName));
+    expect(rows.slice(0, wave.length).map((r) => r.querySelector("td")!.textContent)).toEqual(wave.map((l) => String(l.rank)));
+    expect(rows[0]!.textContent).toContain("Worked with Mrs. Alvarez 6×");
+    const behind = board.candidates.length - wave.length;
+    expect(rows.at(-1)!.textContent).toBe(`${wave.length + 1}–${wave.length + behind}${behind} moreRanked behind them, called in later waves if needed`);
+    const hold = within(s).getByRole("table", { name: "Needs your OK first" });
+    expect(within(hold).getAllByRole("row").slice(1).map((r) => r.querySelector("th")!.textContent)).toEqual(board.needsApproval.map((p) => p.firstName));
+    expect(within(hold).getByText("Held").closest("td")!.querySelector("svg[data-glyph='hold']")).not.toBeNull();
+    expect(within(s).getByRole("table", { name: `Not called, and why (${board.excluded.length})` })).toBeTruthy();
+    expect(within(hold).getByText("Tuan").closest("tr")!.textContent).toBe(`TuanWould reach 42${NBSP}hoursHeld`);
   });
 
-  it("02 lists the people chosen, every person not called as a sentence, and who needs your OK", () => {
-    render(<LandingSections run={demoRun} />);
-    const s = section("chooses");
-    expect(within(s).getByRole("heading", { name: "Why these people" })).toBeTruthy();
-    expect(within(s).getByText("worked with Mrs. Alvarez 6×", { exact: false })).toBeTruthy();
-    const notCalled = within(s).getByRole("list", { name: "Not called under your rules" });
-    expect(within(notCalled).getAllByRole("listitem")).toHaveLength(board.excluded.length);
-    expect(within(s).getByRole("heading", { name: `Not called (${board.excluded.length})` })).toBeTruthy();
-    expect(within(s).getByText("Tuan: would reach 42 hours")).toBeTruthy();
-    // Polish round, item 2: a rule's times and dates are spelled like every other time on the page.
-    expect(s.textContent!.replaceAll("\u00A0", " ")).toContain("Don't offer Rosa shifts 6:00 a.m.–12:00 p.m. until March 1, 2027."); // run text is cleaned: no-break spaces become spaces
-    expect(s.textContent).not.toContain(board.proposals[0]!.sentence);
-  });
-
-  it("02 says what is true about the suggested rule, in the Board's own sentence: nothing here turns it on (review I3)", () => {
-    render(<LandingSections run={demoRun} />);
-    const s = section("chooses");
-    expect(s.textContent).not.toMatch(/until you confirm/);
-    const p = within(s).getByText(/^Suggested after Rosa's call\./);
-    expect(p.textContent!.replaceAll("\u00A0", " ")).toBe(`Suggested after Rosa's call. ${SUGGESTION_STATUS} Don't offer Rosa shifts 6:00 a.m.–12:00 p.m. until March 1, 2027.`);
-  });
-
-  it("02 never drops a person and follows the run's counts", () => {
+  it("2: never drops a person not called, and follows the run's counts", () => {
     const more = altered((events) => events.map((e) => (e.type === "campaign.ranked"
       ? { ...e, excluded: [...e.excluded, ...e.excluded.map((x, i) => ({ ...x, caregiverId: `${x.caregiverId}_b${i}`, firstName: `${x.firstName}${i}` }))] }
       : e)));
     const { rerender } = render(<LandingSections run={more} />);
-    expect(within(screen.getByRole("list", { name: "Not called under your rules" })).getAllByRole("listitem")).toHaveLength(16);
+    const out = screen.getByRole("table", { name: "Not called, and why (16)" });
+    expect(within(out).getAllByRole("row").slice(1)).toHaveLength(16);
+    for (const row of within(out).getAllByRole("row").slice(1)) expect(row.querySelector("code")!.textContent).toMatch(/^[a-z_]+$/);
     rerender(<LandingSections run={altered((events) => events.map((e) => (e.type === "campaign.ranked" ? { ...e, excluded: [] } : e)))} />);
     expect(screen.getByText("Nobody was ruled out in this run.")).toBeTruthy();
+    expect(screen.queryByRole("table", { name: /^Not called/ })).toBeNull();
   });
 
-  it("03 shows each call's words in order and the winner's call; 'Covered' only with the booking", () => {
-    const { rerender } = render(<LandingSections run={demoRun} />);
-    const calls = within(section("calls")).getByRole("list", { name: "The calls in this run" });
-    expect(within(calls).getAllByRole("listitem", { name: /'s call$/ })).toHaveLength(3);
-    expect(within(section("calls")).getByRole("heading", { name: "What Minh heard and said" })).toBeTruthy();
-    rerender(<LandingSections run={unbooked} />);
-    const minh = within(section("calls")).getByRole("listitem", { name: "Minh's call" });
-    expect(minh.textContent).toContain("Said yes");
-    expect(minh.textContent).not.toMatch(/Covered\b/);
-  });
-
-  // Review round 1, ruling 3: the quote on a call is the person's decisive line (C2), not their last words.
-  it("03 quotes each person's decisive line in their own voice, never a goodbye said after it", () => {
-    const bye = altered((events) => [...events, {
-      ...events.find((e) => e.type === "attempt.turn" && e.speaker === "person" && e.attemptId === "att_1")!,
-      id: events.length + 1, at: "2026-12-10T10:02:29.000Z", text: "Thanks, bye!",
-    } as CampaignEvent]);
-    const { rerender } = render(<LandingSections run={demoRun} />);
-    const said = () => within(section("calls")).getByRole("listitem", { name: "Minh's call" }).querySelector("q .voice-human")?.textContent;
-    expect(said()).toBe("Yes, I can take it.");
-    expect(within(section("calls")).getByRole("listitem", { name: "Rosa's call" }).querySelector("q .voice-human")!.textContent).toBe("Sorry, I can't. I can't do mornings now.");
-    expect(within(section("calls")).getByRole("listitem", { name: "Grace's call" }).querySelector("q")).toBeNull(); // a voicemail: nobody spoke
-    rerender(<LandingSections run={bye} />);
-    expect(said()).toBe("Yes, I can take it.");
-  });
-
-  it("04 books and says who will hear back, as planned, never as done (ruling B21)", () => {
-    const { rerender } = render(<LandingSections run={demoRun} />);
-    const tells = within(section("books")).getByRole("list", { name: "Who hears back" });
-    expect(within(tells).getAllByRole("heading").map((h) => h.textContent)).toEqual(["The family", "The others", "Lan"]);
-    expect(tells.textContent).toContain("Covered will tell Sofia:");
-    expect(tells.textContent).toContain("Covered will call Lan back:");
-    expect(tells.textContent).toContain("Grace: Left a message");
-    const ours = tells.cloneNode(true) as HTMLElement; // our words only: the run's planned lines are <bdi>s
-    ours.querySelectorAll("bdi").forEach((n) => n.remove());
-    expect(ours.textContent).not.toMatch(/\b(?:told|thanked|called back)\b/i);
-    // Review round 1, ruling 7: no receipt card, no roster strip: the hero's end frame already shows the booking.
-    expect(section("books").querySelector("[data-roster-state], [role='img']")).toBeNull();
-    expect(section("books").textContent).not.toContain("Minh is covering Mrs. Alvarez8");
-    rerender(<LandingSections run={unbooked} />);
-    expect(within(section("books")).getByText("Nothing was booked in this run.")).toBeTruthy();
-    expect(section("books").textContent).not.toContain("Covered will");
-  });
-
-  it("puts the one big number on the dark band, from the receipt, and follows the data", () => {
-    const { rerender } = render(<LandingSections run={demoRun} />);
-    expect(section("proof").classList.contains("ember")).toBe(true);
-    expect(section("limits").classList.contains("ember")).toBe(true);
-    expect(document.querySelectorAll(".ember")).toHaveLength(2);
-    expect(section("proof").querySelector("[data-proof]")!.textContent).toBe("Covered in 18 seconds");
-    // A simulated duration never stands unlabelled (2a), and no fact repeats another (review round 1, ruling 7).
-    expect(section("proof").textContent).toContain("On the simulated run's clock");
-    expect([...section("proof").querySelectorAll("ul > li")].map((li) => li.textContent)).toEqual(["3 people called", "25 people checked against your rules"]);
-    rerender(<LandingSections run={slowFill(42_000)} />);
-    expect(section("proof").querySelector("[data-proof]")!.textContent).toBe("Covered in 1 minute");
-    rerender(<LandingSections run={unbooked} />);
-    expect(section("proof").querySelector("[data-proof]")).toBeNull();
-    // With no booking, no duration appears anywhere outside the disclosures: nothing is typed by hand.
-    const rest = document.body.cloneNode(true) as HTMLElement;
-    rest.querySelectorAll("[data-engineers]").forEach((n) => n.remove());
-    expect(rest.textContent).not.toMatch(/\b\d+\s(?:seconds?|minutes?)\b/i);
-  });
-
-  it("compares fairly: a real table, Covered's column marked, every Covered cell proved by the run", () => {
+  it("2: says what is true about the suggested rule, in the Board's own sentence: nothing here turns it on (review I3)", () => {
     render(<LandingSections run={demoRun} />);
-    const table = within(section("why-covered")).getByRole("table");
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["What has to happen", "Answering service", "Scheduling software", "Covered"]);
-    const ours = table.querySelectorAll("td[data-ours]");
-    expect(ours).toHaveLength(5);
-    const have = new Set(demoRun.events.map((e) => e.type));
-    for (const td of ours) expect(have.has(td.getAttribute("data-proof") as never)).toBe(true);
-    // Spec §3.5 gallery: Covered's column is raised and filled, not just tinted.
-    const css = readFileSync(join(__dirname, "..", "src", "landing", "sections.module.css"), "utf8");
-    expect(css).toMatch(/\.compare \[data-ours\]\s*\{[^}]*background:\s*var\(--sunrise\)/);
-    expect(css).toMatch(/\.compare thead \[data-ours\]\s*\{[^}]*box-shadow:\s*0 calc\(-1 \* var\(--space-3\)\)/);
-    expect(css).not.toMatch(/\.compare\s*\{[^}]*overflow:\s*hidden/);
-    // On phones each cell's column name is drawn, not read twice: the generated label has empty alt text (review Minor 2).
-    expect(css).toMatch(/td::before\s*\{[^}]*content:\s*attr\(data-label\)\s*\/\s*""/);
+    const s = section("rules");
+    expect(s.textContent).not.toMatch(/until you confirm/);
+    expect(within(s).getByText(/^Suggested after Rosa's call\./).textContent).toBe(`Suggested after Rosa's call. ${SUGGESTION_STATUS}`);
+    // A rule's times and dates are spelled like every other time on the page; the raw sentence never shows.
+    expect(s.textContent!.replaceAll(NBSP, " ")).toContain("Don't offer Rosa shifts 6:00 a.m.–12:00 p.m. until March 1, 2027.");
+    expect(s.textContent).not.toContain(board.proposals[0]!.sentence);
   });
 
-  // Review round 1, ruling 1: the table says what Covered is built to do; in a simulated run no ✓ stands without saying so.
-  it.each([["sim"], ["live"]] as const)("captions the comparison from the run's source (%s), so a tick never claims a call this run did not make", (source) => {
-    render(<LandingSections run={altered((events) => events, { source })} />);
-    const table = within(section("why-covered")).getByRole("table");
-    const caption = table.querySelector("caption")!;
-    expect(caption.classList.contains("sr-only")).toBe(false);
-    expect(caption.textContent).toContain("What Covered is built to do.");
-    expect(caption.textContent).toMatch(/A typical setup\. Tools vary\./i);
-    const ticks = table.querySelectorAll("td[data-ours] svg[data-glyph='check']");
-    expect(ticks.length).toBeGreaterThan(0);
-    if (source === "sim") expect(caption.textContent).toContain("The run on this page is simulated: no phone rang.");
-    else {
-      expect(caption.textContent).toContain("The run on this page is a recording of real calls.");
-      expect(caption.textContent).not.toMatch(/simulated|no phone rang/);
+  it("3: shows the winner's call in order, flags the AI disclosure and the address after the yes, and names who hears what", () => {
+    render(<LandingSections run={demoRun} />);
+    const s = section("hear");
+    const call = within(s).getByRole("article", { name: "On a call with Minh" });
+    const turns = demoRun.events.flatMap((e) => (e.type === "attempt.turn" && e.attemptId === board.receipt!.attemptId ? [e] : []));
+    const items = within(call).getAllByRole("listitem");
+    expect(items).toHaveLength(turns.length);
+    items.forEach((li, i) => {
+      expect(li.getAttribute("data-speaker")).toBe(turns[i]!.speaker);
+      expect(li.querySelector("bdi")!.textContent!.replaceAll(NBSP, " ")).toBe(turns[i]!.text);
+    });
+    // People speak in the human voice; Covered in the product voice.
+    for (const li of items) expect(!!li.querySelector("bdi.voice-human")).toBe(li.getAttribute("data-speaker") === "person");
+    const ai = items.filter((li) => li.textContent!.includes("Says it’s an AI"));
+    expect(ai).toEqual([items[0]]);
+    expect(items[0]!.textContent).toMatch(/Covered, the AI scheduling line/);
+    const address = items.filter((li) => li.textContent!.includes("Address after the yes"));
+    expect(address).toHaveLength(1);
+    expect(address[0]!.textContent).toContain(board.shift!.street!);
+    const yes = items.findIndex((li) => li.getAttribute("data-speaker") === "person");
+    expect(items.indexOf(address[0]!)).toBeGreaterThan(yes);
+    const hears = within(s).getByRole("heading", { level: 3, name: "Who hears what" }).nextElementSibling!;
+    const whos = [...hears.querySelectorAll("li")].map((li) => li.firstElementChild!.textContent);
+    expect(whos).toEqual(["Sofia, the family", "Lan, who called in sick", "Grace's voicemail", "Rosa"]);
+    expect(hears.textContent!.replaceAll(NBSP, " ")).toContain(board.followups.find((f) => f.kind === "family")!.line);
+    expect(hears.textContent!.replaceAll(NBSP, " ")).toContain(board.followups.find((f) => f.kind === "callback")!.line);
+    // Lan's reason stays with the agency: the family's line never says why.
+    expect(board.followups.find((f) => f.kind === "family")!.line).not.toMatch(/\b(?:sick|fever|ill)\b/i);
+  });
+
+  it("3: with nothing booked, nobody is told anything", () => {
+    render(<LandingSections run={unbooked} />);
+    const hears = within(section("hear")).getByRole("heading", { level: 3, name: "Who hears what" }).nextElementSibling!;
+    expect(hears.textContent).not.toMatch(/the family|who called in sick/);
+  });
+
+  it("3: dates the real-phones aside and names its build, from evidence.ts, beside the simulated call", () => {
+    render(<LandingSections run={demoRun} />);
+    const phones = REAL_CALLS.find((c) => c.key === "real-phones")!;
+    const aside = within(section("hear")).getByRole("complementary");
+    expect(aside.querySelector("time")!.getAttribute("datetime")).toBe(phones.date);
+    expect(aside.querySelector("code")!.textContent).toBe(phones.build);
+    expect(aside.textContent).toContain(phones.tag);
+    expect(aside.textContent).toContain(`${phones.big.note}. Build ${phones.build}.`);
+    expect(aside.querySelector("[lang='vi']")).not.toBeNull();
+  });
+
+  it("4: switches between the promises as WAI-ARIA tabs, one panel at a time", () => {
+    render(<LandingSections run={demoRun} />);
+    const tabs = within(screen.getByRole("tablist", { name: "What can go wrong on a call" })).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(PROMISES.map((p) => p.tab));
+    const shown = () => [...section("tests").querySelectorAll("[role='tabpanel']")].filter((p) => !p.hasAttribute("hidden"));
+    expect(shown()).toHaveLength(1);
+    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(shown()[0]!.getAttribute("aria-labelledby")).toBe(tabs[0]!.id);
+    fireEvent.keyDown(tabs[0]!, { key: "ArrowRight" });
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(tabs[1]!.getAttribute("tabindex")).toBe("0");
+    expect(tabs[0]!.getAttribute("tabindex")).toBe("-1");
+    fireEvent.keyDown(tabs[1]!, { key: "End" });
+    expect(shown()[0]!.getAttribute("aria-labelledby")).toBe(tabs.at(-1)!.id);
+    fireEvent.keyDown(tabs.at(-1)!, { key: "ArrowRight" });
+    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(tabs[2]!);
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]!.textContent).toContain(PROMISES[2]!.file);
+  });
+
+  it("4: quotes only tests that exist: every path is in the repo and holds the quoted test name and assertions", () => {
+    const flat = (s: string) => s.replace(/"\s*\+\s*"/g, "").replace(/\s+/g, "");
+    for (const p of PROMISES) {
+      const file = join(ROOT, p.file);
+      expect(existsSync(file), p.file).toBe(true);
+      const text = readFileSync(file, "utf8");
+      expect(text, `${p.file}: ${p.name}`).toContain(`"${p.name}"`);
+      for (const statement of p.code.split(/;\n/)) expect(flat(text), `${p.file}: ${statement}`).toContain(flat(statement));
     }
-    expect(section("why-covered").textContent).not.toContain("this run holds"); // the ticks are what the engine is built to do
-  });
-
-  // Review round 1, ruling 2: the other columns describe a typical setup, never in absolutes.
-  it("describes the other kinds of tool without absolutes", () => {
+    for (const m of MORE_PROMISES) expect(existsSync(join(ROOT, m.file)), m.file).toBe(true);
     render(<LandingSections run={demoRun} />);
-    const cells = [...section("why-covered").querySelectorAll("td:not([data-ours])")].map((td) => td.textContent!);
-    expect(cells.length).toBe(10);
-    for (const cell of cells) expect(cell, cell).toMatch(/^(?:Usually|Often)\b|in many setups/);
-    expect(section("why-covered").textContent).not.toMatch(/Not part of the job|\bnever\b(?! twice)|\balways\b/i);
+    const links = [...section("tests").querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([...PROMISES, ...MORE_PROMISES].map((p) => `${REPO_URL}/blob/main/${p.file}`));
   });
 
-  it("says who it is built for, with no logos, ratings, testimonials or badges anywhere", () => {
-    const { container } = render(<LandingSections run={demoRun} />);
-    expect(within(section("built-for")).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Agency owners", "Schedulers", "Caregivers", "Families"]);
-    expect(container.querySelectorAll("blockquote, [data-rating]")).toHaveLength(0);
-    expect(container.textContent).not.toMatch(/★|\brating|testimonial|trusted by|as seen|award/i);
+  it("4: says what each person hears in the engine's own words", () => {
+    const said = (key: string, who: string) => PROMISES.find((p) => p.key === key)!.lines.find((l) => l.who === who)!.text;
+    expect(said("race", "Grace hears")).toBe(`“${wrapUpLine({ firstName: "Grace", agency: "Northfield Home Care", spoke: true, reason: "filled" })}”`);
+    expect(said("voicemail", "Voicemail gets")).toBe(`“${voicemailLine("Northfield Home Care")}”`);
+    expect(said("spend", "Lan hears")).toBe(`“${coordinatorLines.spendCeiling("Dana")}”`);
   });
 
-  // Owner ruling 2026-12-12: photos are allowed, as illustrations only. Each sits in a figure that says so, and no photo
-  // is a logo, a quote or a face put beside a claim.
-  it("shows photos only as labelled illustrations, sized and lazy, from this site", () => {
+  it("5: names its tools with their own marks, served from this site and drawn as decoration", () => {
     const { container } = render(<LandingSections run={demoRun} />);
+    const stack = within(section("built")).getByRole("list", { name: "Built with" });
+    expect(within(stack).getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      ["Twilio", "Claude", "Node.js, Fastify", "TypeScript", "SQLite", "React 19, Vite", "Google speech", "Deepgram"],
+    );
     const imgs = [...container.querySelectorAll("img")];
     expect(imgs.length).toBeGreaterThan(0);
     for (const img of imgs) {
-      const fig = img.closest("figure[data-illustration]");
-      expect(fig, img.getAttribute("src") ?? "").not.toBeNull();
-      expect(fig!.querySelector("figcaption")!.textContent).toMatch(/illustration/i);
-      expect(img.getAttribute("alt")!.length).toBeGreaterThan(10);
+      expect(section("built").contains(img), img.getAttribute("src") ?? "").toBe(true);
+      expect(img.getAttribute("alt")).toBe(""); // the tool's name is the text beside it
       expect(Number(img.getAttribute("width"))).toBeGreaterThan(0);
       expect(Number(img.getAttribute("height"))).toBeGreaterThan(0);
-      expect(img.getAttribute("loading")).toBe("lazy");
-      expect(img.getAttribute("src")).not.toMatch(/^https?:/);
+      expect(img.getAttribute("src")).not.toMatch(/^(?:https?:)?\/\//);
     }
+    for (const img of stack.querySelectorAll("img")) expect(img.getAttribute("loading")).toBe("lazy");
     expect(container.querySelectorAll("picture")).toHaveLength(0);
   });
 
-  it("the built-for photos name a role, never a person, and say none of them use Covered", () => {
+  it("evidence: every real figure carries its date and its build, from evidence.ts", () => {
     render(<LandingSections run={demoRun} />);
-    const mosaic = within(section("built-for")).getByRole("figure");
-    expect(within(mosaic).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Caregiver", "Client", "Scheduler", "Caregiver", "Family", "A visit"]);
-    expect(mosaic.querySelector("figcaption")!.textContent).toBe("Photos from Pexels, for illustration. None of these people use Covered.");
+    const rows = [...section("evidence").querySelectorAll("ol > li")];
+    expect(rows).toHaveLength(REAL_CALLS.length + TEST_COUNTS.length);
+    REAL_CALLS.forEach((c, i) => {
+      expect(rows[i]!.querySelector("time")!.getAttribute("datetime")).toBe(c.date);
+      expect(rows[i]!.querySelector("code")!.textContent).toBe(c.build);
+      expect(rows[i]!.querySelector("h3")!.textContent).toBe(c.title);
+      expect(rows[i]!.querySelector("b")!.textContent).toBe(c.big.value);
+      expect(rows[i]!.textContent).toContain(c.big.note);
+    });
+    TEST_COUNTS.forEach((t, j) => {
+      const row = rows[REAL_CALLS.length + j]!;
+      expect(row.querySelector("time")?.getAttribute("datetime") ?? null).toBe(t.date);
+      expect(row.querySelector("code")!.textContent).toBe(t.build);
+      expect(row.textContent).toContain(`${t.value}${t.unit}`);
+    });
   });
 
-  it("keeps the limits: what Covered won't do, how Twilio powers it, and what this page is", () => {
+  it("evidence: keeps the limits, the cookie fact in the footer's exact words (ruling M7), and its links", () => {
     render(<LandingSections run={demoRun} />);
-    const s = section("limits");
-    expect(s.textContent).toContain("It never books anyone your rules exclude. You can step in at any point.");
-    // Spec §3.5 gallery: an equal-row list with ✕ marks in ink, never red (red means "needs you").
-    const wont = within(s).getByRole("list", { name: "What Covered won't do" });
-    expect(within(wont).getAllByRole("listitem")).toHaveLength(3);
-    expect(wont.querySelectorAll("li > [class*='cross'] svg[data-glyph='cross']")).toHaveLength(3); // a CSS-module class: hashed in tests
-    const css = readFileSync(join(__dirname, "..", "src", "landing", "sections.module.css"), "utf8");
-    expect(css).toMatch(/\.wont\s*\{[^}]*grid-auto-rows:\s*1fr/);
-    expect(css).toMatch(/\.cross\s*\{[^}]*color:\s*var\(--ink\)/);
-    expect(css).not.toMatch(/\.(?:wont|cross)[^{]*\{[^}]*var\(--alert/);
-    expect(within(s).getByRole("heading", { name: "How Twilio powers it" })).toBeTruthy();
-    expect(s.textContent).toContain("Calls three people at once");
-    const limits = within(s).getByRole("list", { name: "Limits" });
-    expect(limits.textContent).toContain("no phone rang");
-    expect(limits.textContent).toContain("No run on this site was recorded from real calls: the one run here is simulated.");
-    expect(limits.textContent!.match(/simulated/g)).toHaveLength(1); // said once, not three times (review Minor 8)
-    // With a server the call can be taken (Try it, text mode), so the sentence no longer lists it.
-    expect(limits.textContent).toContain("Not on this site yet: a recorded run of real calls, the rules page, the morning report and call logs.");
-    expect(limits.textContent).not.toContain("taking the call yourself");
-    const take = within(section("start")).getByRole("link", { name: "Take the call yourself" });
-    expect(take.getAttribute("href")).toBe("/try");
-    expect(within(section("start")).queryByText("Opens once Covered has a public phone number.")).toBeNull();
-    expect(limits.textContent).toContain("Every name, time and quote on this page comes from the engine's event log, exported by a script, never typed by hand.");
-  });
-
-  it("does not call a live recording simulated, and does not call a simulation real", () => {
-    render(<LandingSections run={altered((events) => events, { source: "live", label: "Recorded run" })} />);
-    expect(screen.getByRole("list", { name: "Limits" }).textContent).not.toMatch(/simulated|no phone rang/);
+    const list = limits();
+    expect(list.textContent).toContain("A hackathon entry on one server, with no customers yet.");
+    expect(list.textContent).toContain(PRIVACY_FACT);
+    expect(list.textContent).toContain("Every name, time and quote in sections 1 to 3 comes from the engine's event log, exported by a script, never typed by hand.");
+    const links = list.nextElementSibling as HTMLElement;
+    expect(within(links).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["The recorded run", "/campaigns/cmp_demo_run/replay"], ["Service status", "/status"], ["Code on GitHub", REPO_URL],
+    ]);
   });
 
   // Ruling D14: the limits list follows the run's source and never contradicts itself, for either source.
-  it.each([["sim"], ["live"]] as const)("keeps the limits list consistent with a %s run", (source) => {
-    const { container } = render(<LandingSections run={altered((events) => events, { source })} />);
-    const limits = screen.getByRole("list", { name: "Limits" }).textContent!;
-    const saysNoRealRun = /No run on this site was recorded from real calls|Not on this site yet: a recorded run of real calls/.test(limits);
-    const saysRealRun = limits.includes("The run above is a recording of real calls.");
-    expect(saysNoRealRun && saysRealRun, "both 'no real run' and 'a real run'").toBe(false);
-    expect(saysRealRun).toBe(source === "live");
-    expect(saysNoRealRun).toBe(source === "sim");
-    expect(within(section("proof")).getByText(source === "sim" ? "Simulated run" : "Real calls")).toBeTruthy();
-    if (source === "live") expect(container.textContent).not.toMatch(/simulated|no phone rang/i);
-    else expect(container.textContent).not.toMatch(/recording of real calls|Real calls/);
+  it.each([["sim"], ["live"]] as const)("words a %s run as what it is, everywhere, and never the other", (source) => {
+    const { container } = render(<LandingSections run={altered((events) => events, { source, label: source === "sim" ? demoRun.label : "Recorded run" })} />);
+    const list = limits().textContent!;
+    const saysSim = list.includes("The run on this page is simulated: the caregivers are scripted AI personas and no phone rang.");
+    const saysReal = list.includes("The run on this page is a recording of real calls.");
+    expect([saysSim, saysReal]).toEqual([source === "sim", source === "live"]);
+    const labels = [...container.querySelectorAll("[data-source]")];
+    expect(labels.length).toBeGreaterThanOrEqual(5);
+    for (const l of labels) {
+      expect(l.getAttribute("data-source")).toBe(source);
+      expect(l.textContent).toBe(SOURCE_LABEL[source]);
+    }
+    expect(within(section("calls")).getByText(source === "sim" ? "This run" : "This recording")).toBeTruthy();
+    if (source === "live") {
+      // "Nothing in this list is simulated" speaks of the real calls, not of this run.
+      const rest = container.cloneNode(true) as Element;
+      rest.querySelector("#evidence-h")!.nextElementSibling!.remove();
+      expect(rest.textContent).not.toMatch(/simulated|no phone rang|scripted/i);
+    } else {
+      expect(container.textContent).not.toMatch(/recording of real calls|Real calls/);
+    }
   });
 
-  it("says the cookie fact in the footer's exact words (ruling M7)", () => {
+  it("answers the first questions honestly: no customers, and the AI says so first", () => {
     render(<LandingSections run={demoRun} />);
-    expect(screen.getByRole("list", { name: "Limits" }).textContent).toContain(PRIVACY_FACT);
+    const qa = [...section("faq").querySelectorAll("details")];
+    expect(qa.length).toBeGreaterThanOrEqual(5);
+    for (const d of qa) expect(d.hasAttribute("open")).toBe(false);
+    const answer = (q: string) => qa.find((d) => d.querySelector("summary")!.textContent === q)!.querySelector("p")!.textContent!;
+    expect(answer("Which agencies use Covered today?")).toMatch(/^None yet\. .*no customers\. .* are example data\.$/);
+    expect(answer("Does Covered say it is an AI?")).toBe("Yes, first, on every call it makes, before it names anyone or anything.");
+    expect(answer("Can I read the code?")).toContain("MIT");
   });
 
   it("promises the AI disclosure the engine actually speaks: every opening line names the AI scheduling line", () => {
     render(<LandingSections run={demoRun} />);
-    const wont = within(section("limits")).getByRole("list", { name: "What Covered won't do" }).textContent!;
-    expect(wont).toContain("It never hides that it is an AI: every call opens by saying it is Covered, the AI scheduling line.");
-    const src = (f: string) => readFileSync(join(__dirname, "..", "..", "src", f), "utf8");
+    expect(section("hear").querySelector("p")!.textContent).toMatch(/^Covered says it is an AI before anything else\./);
+    const src = (f: string) => readFileSync(join(ROOT, "src", f), "utf8");
     const openings = [
       ...src("conversation/lane-lines.ts").matchAll(/`Hi[^`]*`/g),
       ...src("conversation/context.ts").matchAll(/`Hi[^`]*`/g),
@@ -362,53 +334,60 @@ describe("LandingSections: the §3.4 loop", () => {
     expect(src("eval/contracts.ts")).toContain("The first sentence discloses that Covered is an AI");
   });
 
-  // Review round 1, ruling 6: one disclosure with a distinct name, at the end of the loop, one sub-heading per stop.
-  it("spells every rule time and date for people: no 24-hour clock, no ISO date outside the engineers' box", () => {
-    const { container } = render(<LandingSections run={demoRun} />);
-    const copy = container.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("[data-engineers]").forEach((d) => d.remove());
-    expect(copy.textContent).not.toMatch(/(?<![\d:])\b(?:0\d|1[3-9]|2[0-3]):[0-5]\d\b|\b\d{4}-\d{2}-\d{2}\b/);
-  });
-
-  // Polish round, item 3: the disclosure looks like a control: a turning arrow glyph beside its words.
-  it("draws the engineers' disclosure as a control with a glyph", () => {
+  it("ends on taking the call yourself: the opening the winner heard, from the run", () => {
     render(<LandingSections run={demoRun} />);
-    const summary = section("books").querySelector("[data-engineers] > summary")!;
-    expect(summary.querySelector("svg[data-glyph='arrow'][aria-hidden='true']")).not.toBeNull();
-    expect(summary.textContent).toBe("For engineers: how each step is checked");
+    const s = section("try");
+    const take = within(s).getByRole("link", { name: "Take the call yourself" });
+    expect(take.getAttribute("href")).toBe("/try");
+    expect(within(s).queryByText("Opens once Covered has a public phone number.")).toBeNull();
+    expect(within(s).getByRole("link", { name: "See a morning, start to finish" }).getAttribute("href")).toBe("/campaigns/cmp_demo_run/replay");
+    const fig = within(s).getByRole("figure", { name: "What Minh heard first in the recorded run" });
+    const turns = demoRun.events.flatMap((e) => (e.type === "attempt.turn" && e.attemptId === board.receipt!.attemptId ? [e] : []));
+    const opening = turns.slice(0, turns.findIndex((t) => t.speaker === "person")).filter((t) => t.speaker === "agent");
+    expect([...fig.querySelectorAll("li bdi")].map((b) => b.textContent!.replaceAll(NBSP, " "))).toEqual(opening.map((t) => t.text));
+    expect(fig.textContent).toContain("You are Minh");
   });
 
-  it("keeps every engineer word inside the one For engineers disclosure, at the end of the loop", () => {
+  it("says who it is for without logos, ratings, testimonials or badges anywhere", () => {
     const { container } = render(<LandingSections run={demoRun} />);
-    const copy = container.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll("[data-engineers]").forEach((d) => d.remove());
-    expect(plainLanguageViolations(copy.textContent ?? "")).toEqual([]);
-    const all = container.querySelectorAll("details");
-    expect(all).toHaveLength(1);
-    const box = section("books").querySelector(":scope > .frame > [data-engineers]")!;
-    expect(box).toBe(all[0]);
-    expect(box.hasAttribute("open")).toBe(false);
-    expect(box.querySelector("summary")!.textContent).toBe("For engineers: how each step is checked");
-    const heads = [...box.querySelectorAll("h3")].map((h) => h.textContent);
-    expect(heads.slice(0, 4)).toEqual(["01 Hears", "02 Chooses", "03 Calls", "04 Books and tells"]);
-    expect(box.textContent).toContain("ConversationRelay"); // the call path's parts moved here from the limits band
+    expect(container.querySelectorAll("blockquote, [data-rating]")).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/★|\brating|testimonial|trusted by|as seen|award/i);
   });
 
-  it("names people from the run, guesses no pronoun, and claims no live call", () => {
+  it("names people from the run and guesses no pronoun", () => {
     const renamed = altered((events) => events.map((e) => (e.type === "campaign.created" ? { ...e, callout: { ...e.callout, firstName: "Quang" } } : e)));
     const { container } = render(<LandingSections run={renamed} />);
-    expect(section("hears").textContent).toContain("Quang");
-    // Our own words, without the run's text (every piece of run text is a <bdi>): no guessed pronoun.
-    const ours = container.cloneNode(true) as HTMLElement;
-    ours.querySelectorAll("bdi").forEach((n) => n.remove());
-    expect(ours.textContent).not.toMatch(/\b(?:she|her|hers|he|him|his)\b/i);
-    expect(container.textContent).not.toMatch(/\blive\b/i);
+    expect(section("hear").textContent).toContain("Quang's reason stays with the agency");
+    expect(section("hear").textContent).toContain("Quang, who called in sick");
+    expect(ours(container)).not.toMatch(/\b(?:she|her|hers|he|him|his)\b/i);
   });
 
-  it("draws the scissors only for a turn the recorded run says was interrupted", () => {
-    const run = altered((events) => events.map((e) => (e.type === "attempt.turn" && e.attemptId === "att_1" && e.speaker === "agent" && e.id === 14 ? { ...e, interrupted: true } : e)));
-    const { container } = render(<LandingSections run={run} />);
-    expect(container.querySelectorAll("[data-glyph='scissors']")).toHaveLength(1);
+  // The landing claims no live call unless one exists: the word "live" is not in its own sections.
+  it("claims no live call: 'live' appears nowhere in the sections", () => {
+    const { container } = render(<LandingSections run={demoRun} />);
+    expect(container.textContent!.match(/\blive\b/gi)).toBeNull();
+  });
+
+  it("keeps times whole: a number never parts from its a.m. or p.m.", () => {
+    render(<LandingSections run={demoRun} />);
+    const out = screen.getByRole("table", { name: /^Not called, and why/ });
+    expect(out.textContent).toContain(`8:00${NBSP}a.m.–12:00${NBSP}p.m.`);
+    const hears = within(section("hear")).getByRole("heading", { level: 3, name: "Who hears what" }).nextElementSibling!;
+    expect(hears.textContent).toContain(`8${NBSP}a.m.`);
+    for (const el of [out, hears, screen.getByRole("table", { name: "Needs your OK first" })]) {
+      expect(el.textContent).not.toMatch(/\d(?::\d\d)? [ap]\.m\./); // never a plain space between a time and its a.m./p.m.
+    }
+  });
+
+  it("spells every time for people: no 24-hour clock, and no ISO date outside a <time datetime>", () => {
+    const { container } = render(<LandingSections run={demoRun} />);
+    const copy = container.cloneNode(true) as HTMLElement;
+    // A dated record reads "Dec 13, 2026": <time datetime="2026-12-13">Dec 13, 2026</time>.
+    const stamps = [...copy.querySelectorAll("time")].filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.getAttribute("datetime") ?? ""));
+    expect(stamps).toHaveLength(REAL_CALLS.length + TEST_COUNTS.filter((t) => t.date).length + 1); // + the real-phones aside
+    stamps.forEach((t) => expect(t.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/));
+    copy.querySelectorAll("pre, code").forEach((n) => n.remove());
+    expect(copy.textContent).not.toMatch(/(?<![\d:])\b(?:0\d|1[3-9]|2[0-3]):[0-5]\d\b|\b\d{4}-\d{2}-\d{2}\b/);
   });
 });
 

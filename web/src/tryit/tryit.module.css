@@ -199,8 +199,8 @@
   width: 4rem;
   height: 4rem;
   border-radius: var(--radius-pill);
-  background: var(--sunrise-wash);
-  color: var(--sunrise);
+  background: var(--wash);
+  color: var(--accent);
 }
 .ringLeft {
   margin: 0;
@@ -283,12 +283,12 @@
   margin: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-chip);
-  background: var(--sunrise-wash);
+  background: var(--wash);
   font-size: var(--step-small);
 }
 .coach svg {
   flex: none;
-  color: var(--sunrise);
+  color: var(--accent);
 }
 .quick {
   display: flex;
@@ -344,10 +344,10 @@
 .send {
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-5);
-  border: 1px solid var(--sunrise);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-pill);
-  background: var(--sunrise);
-  color: var(--on-sunrise);
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -444,7 +444,7 @@
   inline-size: 1.25rem;
   block-size: 1.25rem;
   flex: none;
-  accent-color: var(--sunrise);
+  accent-color: var(--accent);
 }
 .form {
   display: grid;

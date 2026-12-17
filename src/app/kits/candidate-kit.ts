@@ -57,6 +57,7 @@ export function candidateKit(d: { repo: Repo; config: Config; coordinator: Campa
           // never recorded, and never reaches a tool. The offer is spoken then, and never to a machine.
           gateOnVerdict(engine, speaker, {
             known: () => lane.verdictKnown, wait: () => lane.whenVerdict(), onHuman: (fn) => lane.onHuman(fn),
+            greeted: () => d.hub.greeted(a.attemptId), heard: (t) => lane.personSaid(t),
           }, { firstLine, fillerAfterMs: d.fillerAfterMs });
           // A refused lane (a machine verdict came first, or another relay holds it) must never run unattached: its verdict
           // timer would settle "human" and post held voicemail words as the person's. Throwing refuses the session.

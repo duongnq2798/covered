@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { forbiddenInEntry, linkedStylesheets } from "../scripts/prerender";
@@ -9,9 +9,14 @@ const read = (f: string) => readFileSync(join(SRC, f), "utf8");
 
 describe("the landing's entry chunk carries no Board-only code", () => {
   it("imports the words from a pure module, not from the Board's components", () => {
-    const sections = read("landing/sections.tsx");
-    expect(sections).toMatch(/from "\.\.\/board\/words"/);
-    for (const heavy of ["board/people", "board/why-panel", "board/shift-card", "board/needs-you"]) expect(sections, heavy).not.toContain(heavy);
+    // Every landing module may take words from board/words (pure) or words/, never a Board component.
+    for (const f of readdirSync(join(SRC, "landing")).filter((n) => /\.tsx?$/.test(n))) {
+      const text = read(`landing/${f}`);
+      for (const m of text.matchAll(/from "\.\.\/board\/([\w-]+)"/g)) expect(m[1], `landing/${f}`).toBe("words");
+      for (const heavy of ["board/people", "board/why-panel", "board/shift-card", "board/needs-you", "board/board-view"]) expect(text, `landing/${f}: ${heavy}`).not.toContain(heavy);
+    }
+    expect(read("landing/sections.tsx")).toMatch(/from "\.\.\/words\/vocabulary"/);
+    expect(read("words/vocabulary.ts")).not.toMatch(/\.css["']|from "react|<\/\w+>/);
     const words = read("board/words.ts");
     expect(words).not.toMatch(/\.css["']|from "react|<\/\w+>/);
     for (const board of ["why-panel.tsx", "shift-card.tsx", "needs-you.tsx"]) expect(read(`board/${board}`)).toContain('from "./words"');

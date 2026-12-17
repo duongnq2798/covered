@@ -48,6 +48,19 @@ async function boxes(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * Equal boxes, to the pixel. While the settle's transform runs, the offset parent can change, and each offset is a rounded
+ * integer: the same layout can then sum 1 px apart. More than 1 px, or any size change, is a real move.
+ */
+function sameBoxes(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((line, i) => {
+    const [na, nb] = [line, b[i]!].map((l) => l.match(/-?\d+/g)!.map(Number));
+    const label = (l: string) => l.replace(/-?\d+/g, "#");
+    return label(line) === label(b[i]!) && na!.every((v, j) => j >= na!.length - 2 ? v === nb![j] : Math.abs(v - nb![j]!) <= 1);
+  });
+}
+
 for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
   test(`at ${width} px the run plays through with no layout shift, and no row or word moves between phases`, async ({ page }) => {
     test.setTimeout(90_000);
@@ -56,18 +69,21 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
     await page.goto("/");
     await ready(page, "/");
     const frame = page.locator("[data-frame]");
+    // The run sits in section 1, below the receipt: it starts the first time it is mostly on screen.
+    await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+    await frame.scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible(); // autoplay started
     const first = await boxes(page);
     const seen = new Set<string>();
     // Sample through the whole run (28.5 s, real time) until it stops on the last frame.
     while (await page.getByRole("button", { name: "Pause" }).isVisible()) {
       const now = await boxes(page);
-      expect(now, `${width}px at ${await page.getByRole("slider").getAttribute("aria-valuetext")}`).toEqual(first);
+      expect(sameBoxes(now, first), `${width}px at ${await page.getByRole("slider").getAttribute("aria-valuetext")}: ${now.join(" | ")}`).toBe(true);
       seen.add((await frame.getAttribute("data-warm")) ?? "");
       await page.waitForTimeout(250);
     }
     await page.waitForTimeout(800); // the warming and the stamp finish
-    expect(await boxes(page)).toEqual(first);
+    expect(sameBoxes(await boxes(page), first)).toBe(true); // the settle holds its last transform (fill both), so the same 1 px rounding
     expect([...seen].sort()).toEqual(["off", "on"]);
     await expect(frame).toHaveAttribute("data-warm", "on");
     const { value, sources } = await page.evaluate(() => window.__shift);
@@ -76,17 +92,30 @@ for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]] as const) {
   });
 }
 
+test("the run does not start until it is scrolled into view, so nobody arrives at a finished run", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await ready(page, "/");
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(page.locator("#calls").getByRole("slider")).toHaveValue("0");
+});
+
+// The first screen is the promise and its proof: the headline, the way in, and the receipt of one call-out.
 for (const [width, height] of [[1440, 900], [390, 844]] as const) {
-  test(`at ${width}×${height} the Board's top (the shift and the first person) is in the first viewport`, async ({ page }) => {
+  test(`at ${width}×${height} the headline, the first action and the receipt's head are in the first viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await ready(page, "/");
-    const frame = page.locator("[data-frame]");
-    const shift = await frame.getByRole("region", { name: "The open shift" }).boundingBox();
-    const firstRow = await frame.getByRole("list", { name: "Who Covered called at once" }).locator(":scope > li").first().boundingBox();
-    expect(shift!.y).toBeGreaterThan(0);
-    expect(firstRow!.y + firstRow!.height, "the first row's bottom edge").toBeLessThanOrEqual(height);
-    // One "Simulated run" label in the frame's own header; the run's sentence is the caption under the slider.
-    await expect(frame.getByText("Simulated run", { exact: true })).toHaveCount(1);
+    const hero = page.locator("section[aria-labelledby='hero-heading']");
+    const bottom = async (l: ReturnType<typeof page.locator>) => { const b = (await l.boundingBox())!; return b.y + b.height; };
+    expect(await bottom(hero.getByRole("heading", { level: 1, name: "Every call-out leaves a receipt." }))).toBeLessThanOrEqual(height);
+    expect(await bottom(hero.getByRole("link", { name: /Take the call yourself/ }).or(hero.getByText("Take the call yourself")).first())).toBeLessThanOrEqual(height);
+    const receipt = hero.getByRole("article", { name: "Receipt" });
+    expect((await receipt.getByRole("heading", { name: "Receipt", exact: true }).boundingBox())!.y).toBeLessThan(height);
+    // On a wide screen the whole receipt, its total and who reads it are there too.
+    if (width >= 1024) expect(await bottom(receipt.getByText("Read by"))).toBeLessThanOrEqual(height);
+    // One "Simulated run" label in the receipt's head.
+    await expect(receipt.getByText("Simulated run", { exact: true })).toHaveCount(1);
   });
 }

@@ -35,6 +35,7 @@ describe("routeHead", () => {
     // The titles the pages set once hydrated (prerender.test, prerender-replay.test): the HTML must not wear the landing's.
     expect(ROUTE_PAGES.filter((r) => r.prerender).map((r) => [r.file, r.prerender!.title])).toEqual([
       ["status.html", "Status · Covered"], ["replay-recorded.html", "Replay · Simulated run · Covered"],
+      ["docs.html", "Docs · Covered"], ["privacy.html", "Privacy · Covered"], ["terms.html", "Terms · Covered"],
     ]);
   });
   it("refuses a page the manifest does not know", () => {
@@ -65,17 +66,20 @@ describe("withTitle", () => {
 });
 
 describe("buildPages and fontPreloads", () => {
+  const EVERY = ["schibsted-grotesk-latin-700-normal-A.woff2", "instrument-sans-latin-400-normal-B.woff2", "instrument-sans-latin-600-normal-D.woff2"];
+
   it("puts the markup in the landing only, and the font preloads in both", () => {
-    const pre = fontPreloads(["index-1.js", "geist-latin-600-normal-AbC.woff2", "geist-latin-400-normal-XyZ.woff2", "geist-mono-latin-400-normal-Q.woff2"]);
-    expect(pre.match(/rel="preload"/g)).toHaveLength(2);
-    expect(pre).toContain('<link rel="preload" href="/assets/geist-latin-600-normal-AbC.woff2" as="font" type="font/woff2" crossorigin />');
-    expect(pre).toContain('<link rel="preload" href="/assets/geist-latin-400-normal-XyZ.woff2" as="font" type="font/woff2" crossorigin />');
-    expect(pre).not.toContain("geist-mono");
+    const pre = fontPreloads(["index-1.js", "schibsted-grotesk-latin-700-normal-AbC.woff2", "instrument-sans-latin-400-normal-XyZ.woff2", "instrument-sans-latin-600-normal-Sx.woff2", "dm-mono-latin-400-normal-Q.woff2"]);
+    expect(pre.match(/rel="preload"/g)).toHaveLength(3);
+    expect(pre).toContain('<link rel="preload" href="/assets/schibsted-grotesk-latin-700-normal-AbC.woff2" as="font" type="font/woff2" crossorigin />');
+    expect(pre).toContain('<link rel="preload" href="/assets/instrument-sans-latin-400-normal-XyZ.woff2" as="font" type="font/woff2" crossorigin />');
+    expect(pre).toContain('<link rel="preload" href="/assets/instrument-sans-latin-600-normal-Sx.woff2" as="font" type="font/woff2" crossorigin />');
+    expect(pre).not.toContain("dm-mono");
     const { landing, shell } = buildPages(TEMPLATE, "<h1>Hi</h1>", pre);
     expect(landing).toContain('<div id="root"><h1>Hi</h1></div>');
     expect(shell).toContain('<div id="root"></div>');
     for (const page of [landing, shell]) {
-      expect(page).toContain("geist-latin-600-normal-AbC.woff2");
+      expect(page).toContain("schibsted-grotesk-latin-700-normal-AbC.woff2");
       expect(page).not.toContain("<!--");
     }
   });
@@ -87,21 +91,22 @@ describe("buildPages and fontPreloads", () => {
 
   it("refuses a template that was already prerendered, and a missing first-paint font", () => {
     expect(() => buildPages('<div id="root"><h1>old</h1></div>', "x", "")).toThrow(/<!--app-->/);
-    expect(() => fontPreloads(["geist-latin-600-normal-AbC.woff2"])).toThrow(/geist-latin-400-normal/);
+    expect(() => fontPreloads(["schibsted-grotesk-latin-700-normal-AbC.woff2"])).toThrow(/instrument-sans-latin-400-normal/);
+    expect(() => fontPreloads(EVERY.slice(0, 2))).toThrow(/instrument-sans-latin-600-normal/);
   });
 
-  it("adds a page's own first-paint fonts after the two every page preloads", () => {
-    const pre = fontPreloads(["geist-latin-600-normal-A.woff2", "geist-latin-400-normal-B.woff2", "geist-mono-latin-400-normal-C.woff2"], ["geist-mono-latin-400-normal"]);
-    expect(pre.match(/href="[^"]+"/g)).toEqual(['href="/assets/geist-latin-600-normal-A.woff2"', 'href="/assets/geist-latin-400-normal-B.woff2"', 'href="/assets/geist-mono-latin-400-normal-C.woff2"']);
-    expect(() => fontPreloads(["geist-latin-600-normal-A.woff2", "geist-latin-400-normal-B.woff2"], ["geist-mono-latin-400-normal"])).toThrow(/geist-mono/);
+  it("adds a page's own first-paint fonts after the three every page preloads", () => {
+    const pre = fontPreloads([...EVERY, "dm-mono-latin-400-normal-C.woff2"], ["dm-mono-latin-400-normal"]);
+    expect(pre.match(/href="[^"]+"/g)).toEqual([...EVERY.map((f) => `href="/assets/${f}"`), 'href="/assets/dm-mono-latin-400-normal-C.woff2"']);
+    expect(() => fontPreloads(EVERY, ["dm-mono-latin-400-normal"])).toThrow(/dm-mono/);
   });
 
   it("does not match a font by a prefix of another family's file", () => {
-    expect(() => fontPreloads(["geist-latin-600-normal-A.woff2", "geist-latin-400-normal.woff2.map"])).toThrow(/geist-latin-400-normal/);
+    expect(() => fontPreloads(["schibsted-grotesk-latin-700-normal-A.woff2", "instrument-sans-latin-400-normal.woff2.map", "instrument-sans-latin-600-normal-D.woff2"])).toThrow(/instrument-sans-latin-400-normal/);
   });
 
   it("adds no inline script or style element (the page's CSP allows none)", () => {
-    const { landing, shell } = buildPages(TEMPLATE, "<h1>Hi</h1>", fontPreloads(["geist-latin-600-normal-A.woff2", "geist-latin-400-normal-B.woff2"]));
+    const { landing, shell } = buildPages(TEMPLATE, "<h1>Hi</h1>", fontPreloads(EVERY));
     for (const page of [landing, shell]) {
       expect(page.match(/<script\b[^>]*>/g)!.every((tag) => /\ssrc="/.test(tag))).toBe(true);
       expect(page).not.toMatch(/<style\b/);

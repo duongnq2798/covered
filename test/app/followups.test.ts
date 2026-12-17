@@ -96,11 +96,11 @@ describe("follow-up legs: the news waits for the AMD verdict (ruling I2)", () =>
     e.speakLine.mockImplementation((line: string) => { order.push(`news: ${line}`); });
     e.run.mockImplementation(async (t: string) => { order.push(`run: ${t}`); });
     await s.bound!(e.engine, { say: () => {} } as never);
-    const heard = (e.engine as { handleUtterance(t: string): Promise<void> }).handleUtterance("Hello?");
+    const heard = (e.engine as { handleUtterance(t: string): Promise<void> }).handleUtterance("Hello, what is this about?");
     await fd.handlers!.answered(family, "human");
     await fd.handlers!.answered(family, "human");
     await heard;
-    expect(order).toEqual(["news: Sofia, Lan can't make it today, so Minh will be with Mrs. Alvarez at 8 a.m.", "run: Hello?"]);
+    expect(order).toEqual(["news: Sofia, Lan can't make it today, so Minh will be with Mrs. Alvarez at 8 a.m.", "run: Hello, what is this about?"]);
   });
 });
 

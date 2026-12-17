@@ -224,6 +224,19 @@ export class TwilioDialer implements Dialer {
     return this.answer(leg, /^(machine|fax)/.test(p.answeredBy) ? "machine" : "human");
   }
 
+  /**
+   * A person answered with a short greeting while AMD still listened (a noisy line keeps DetectMessageEnd from ever hearing
+   * the silence after "Hello?", so it waited 30 s and said machine: live runs 2026-12-15 to 2026-12-17). The leg counts as
+   * a person's now, and the late AMD verdict is ignored. False when a verdict already came.
+   */
+  async assumeHuman(key: string): Promise<boolean> {
+    const leg = this.legs.get(key);
+    if (!leg || leg.amdSeen || leg.hangupRequested || !leg.callSid) return false;
+    this.o.log.info({ key }, "short greeting before the AMD verdict: the leg counts as a person");
+    await this.answerSafely(leg, "human");
+    return true;
+  }
+
   private async answerSafely(leg: Leg, by: "human" | "machine"): Promise<void> {
     try {
       await this.answer(leg, by);

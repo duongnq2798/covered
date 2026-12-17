@@ -30,20 +30,26 @@ h4 {
   font-weight: 600;
   text-wrap: balance;
 }
+/* Headings in Schibsted Grotesk 700; card titles (h3, h4) stay in the product face. */
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
 h1 {
   font-size: var(--step-h1);
-  line-height: 1;
-  letter-spacing: -0.04em;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
 }
 h2 {
   font-size: var(--step-h2);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
 }
 h3 {
   font-size: var(--step-title);
   line-height: 1.25;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 p {
   margin: 0;
@@ -117,58 +123,62 @@ ul {
   transform: none;
 }
 
-/* Voices (spec §2.4): people speak in serif italic, the machine in mono with tabular numerals. */
+/* Voices: people speak in Instrument Sans italic; the machine (times, ids, tool names, amounts) in DM Mono with tabular figures. */
 .voice-human {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-style: italic;
   font-weight: 400;
   letter-spacing: 0;
 }
-/* The machine's numbers: Geist with tabular figures. Geist Mono only inside the disclosures (spec §3.0). */
+/* Vietnamese words: see --font-vi. After the voices, and as specific as them, so a quote in a voice keeps the face. */
+:lang(vi),
+.voice-human:lang(vi) {
+  font-family: var(--font-vi);
+}
 .voice-machine {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
   font-variant-numeric: tabular-nums;
   font-variant-ligatures: none;
+  letter-spacing: -0.01em;
 }
-[data-technical] .voice-machine,
-[data-engineers] .voice-machine {
+code {
   font-family: var(--font-mono);
+  font-size: 0.9em;
 }
-/* Pill eyebrow with a 1 px accent outline (spec §3.0). */
+/* A small label over a heading: moss, in the product face. */
 .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--sunrise);
-  border-radius: var(--radius-pill);
   font-size: var(--step-small);
   line-height: 1.4;
   font-weight: 600;
-  color: var(--sunrise);
+  color: var(--accent);
 }
 /* A headline's second line (spec §3.0). */
 .accent {
-  color: var(--sunrise);
+  color: var(--accent);
 }
 /* A run's label sentence ("Simulated run: …"): a sentence, not an eyebrow. */
 .run-label {
   font-size: var(--step-small);
   color: var(--muted);
 }
-/* The one dark band (spec §3.0): the proof number and the limits only. */
-.ember {
-  background: var(--ember);
-  color: var(--on-ember);
+/* The one dark band: the closing letter and the limits only. */
+.deep {
+  background: var(--deep);
+  color: var(--on-deep);
 }
-.ember :focus-visible {
-  outline-color: var(--ember-accent);
+.deep :focus-visible {
+  outline-color: var(--deep-accent);
 }
-.ember .eyebrow {
-  color: var(--ember-accent);
-  border-color: var(--ember-accent);
+.deep .eyebrow {
+  color: var(--deep-accent);
+  border-color: var(--deep-accent);
 }
-.ember .accent {
-  color: var(--ember-accent);
+.deep .accent {
+  color: var(--deep-accent);
 }
 
 /* Safety net: this rule only shortens animations and stops loops. It never touches transitions: with the default

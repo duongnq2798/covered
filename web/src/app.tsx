@@ -37,10 +37,13 @@ const InvitePage = routePage(() => import("./pages/invite-page").then((m) => m.I
 const TryCardPage = routePage(() => import("./tryit/try-card-page").then((m) => m.TryCardPage));
 const TryRunPage = routePage(() => import("./tryit/try-run-page").then((m) => m.TryRunPage));
 const ReceiptPage = routePage(() => import("./tryit/receipt-page").then((m) => m.ReceiptPage));
+// Docs, Privacy and Terms share one chunk: one layout, three texts.
+const DocPage = routePage(() => import("./pages/doc-page").then((m) => m.DocPage));
 
 const LOADERS: Record<Exclude<PageRoute["name"], "landing">, () => Promise<unknown>> = {
   board: BoardPage.load, replay: ReplayPage.load, status: StatusPage.load, signIn: SignInPage.load, invite: InvitePage.load,
   try: TryCardPage.load, tryRun: TryRunPage.load, receipt: ReceiptPage.load,
+  docs: DocPage.load, privacy: DocPage.load, terms: DocPage.load,
 };
 
 /** Fetches the code of the page at `path`, if it has its own chunk. Never rejects: a chunk that fails is the RouteBoundary's to show. */
@@ -96,9 +99,12 @@ class RouteBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+/** The h1 a document page shows while its code loads (the same words doc-page.tsx draws). */
+const DOC_HEADINGS = { docs: "How Covered works", privacy: "Privacy", terms: "Terms of use" } as const;
+
 /** Pages that cannot work without the API: in a build with none (site.ts), each says so instead of failing. */
 function needsServer(route: PageRoute | null): boolean {
-  if (!route || route.name === "landing") return false;
+  if (!route || route.name === "landing" || route.name === "docs" || route.name === "privacy" || route.name === "terms") return false;
   return route.name !== "replay" || route.campaignId !== DEMO_RUN_ID;
 }
 
@@ -168,6 +174,16 @@ function RoutePage({ route }: { route: PageRoute | null }) {
         <RouteBoundary key={`receipt:${route.runId}`}>
           <Suspense fallback={<PageFallback title="Receipt" label="Loading the receipt" />}>
             <ReceiptPage key={route.runId} runId={route.runId} />
+          </Suspense>
+        </RouteBoundary>
+      );
+    case "docs":
+    case "privacy":
+    case "terms":
+      return (
+        <RouteBoundary key={route.name}>
+          <Suspense fallback={<PageFallback title={DOC_HEADINGS[route.name]} label={`Loading ${DOC_HEADINGS[route.name]}`} />}>
+            <DocPage name={route.name} />
           </Suspense>
         </RouteBoundary>
       );

@@ -1,50 +1,63 @@
 /* Covered design tokens. The only file in web/src that may hold a colour value (web/test/tokens.test.ts). */
 :root {
-  /* Brand (spec 2b §3.0, ruling 15: writesonic's direction; the accent is darkened so a white label passes AA) */
-  --ink: #0F1B2D;
-  --paper: #FAF8F3;
-  --covered: #0E6B50;
-  --sunrise: #C2410C; /* the one accent: primary buttons, headline second lines, step pills; text only on paper, white or the band */
-  --alert: #C42B3B;
+  /* The receipt (design/v2/c, picked 2026-12-17): warm morning paper, green-black ink, one moss green for every signal.
+     Converted from the concept's OKLCH values; grey, never red or amber, for a no or a miss. */
+  --ink: #121B10;
+  --paper: #FAF7EF;
+  --covered: #3C5708; /* booked, done, checked: the moss, one step deeper */
+  --accent: #516F05; /* the one accent: primary buttons, signals, links in the product voice */
+  --alert: #BE2323; /* errors only */
 
   /* Light surfaces and their text */
-  --surface: #FFFFFF;
-  --sunken: #F1EDE4;
-  --sunrise-wash: #FFF1E6; /* alternate sections */
-  --sunrise-wash-deep: #FFE8D6; /* the frame band once the shift is covered (ruling B19): never --sunrise text */
-  --muted: #4F5B6B;
-  --line: #E4DED2; /* decorative, about 1.3:1 on purpose */
-  --line-strong: #7D8794; /* control borders, at least 3:1 */
-  --focus: #0F1B2D;
+  --surface: #FFFDF7; /* the receipt's paper */
+  --sunken: #F0EDE3;
+  --wash: #F2F6E6; /* alternate sections */
+  --wash-deep: #E5EED0; /* the frame band once the shift is covered */
+  --muted: #5B6456;
+  --line: #D2D5C4; /* decorative, about 1.4:1 on purpose */
+  --line-strong: #767D71; /* control borders, at least 3:1 */
+  --focus: #436100;
 
-  /* Decoration only: fills and strokes that carry no text, or --on-spark text. Never white on it (3.05:1). */
-  --spark: #F26B1D;
+  /* Decoration only: fills that carry no text, or --on-leaf text. */
+  --leaf: #D4E8A9;
 
-  /* The one dark band: the proof number and the limits (spec §3.0) */
-  --ember: #3A1206;
-  --on-ember: #FFFFFF;
-  --ember-accent: #FF8A4C; /* accent text and the focus ring on --ember */
-  --on-ember-muted: #F0CDB9;
-  --ember-line: #5C2614; /* decorative */
+  /* Trays: the tinted plastic a product screen sits on. Ground only; text on a tray is --ink or --muted. */
+  --tray-leaf: #DFEDC1;
+  --tray-sun: #EEE4B4;
+  --tray-sky: #C1E6ED;
+
+  /* The one dark band: the closing letter and the limits */
+  --deep: #182315;
+  --on-deep: #FAF7EF;
+  --deep-accent: #C2DE8C; /* accent text and the focus ring on --deep */
+  --on-deep-muted: #C9CDBE;
+  --deep-line: #303C2D; /* decorative */
 
   /* Text on filled controls */
-  --on-ink: #FAF8F3;
-  --on-covered: #FAF8F3;
+  --on-ink: #FAF7EF;
+  --on-covered: #FAF7EF;
   --on-alert: #FFFFFF;
-  --on-sunrise: #FFFFFF;
-  --on-spark: #0F1B2D;
+  --on-accent: #FFFFFF;
+  --on-leaf: #121B10;
 
-  /* Type: Geist for the product, Instrument Serif italic for people, Geist Mono for the machine */
-  --font-sans: "Geist", "Geist Fallback", system-ui, sans-serif;
-  --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
-  --font-serif: "Instrument Serif", "Instrument Serif Fallback", Georgia, serif;
-  --step-caption: 0.75rem;
+  /* Shadows: a soft lift under trays and cards (the concept's moss-tinted shadow, as a colour token) */
+  --shadow-tint: #2E3A1F;
+
+  /* Type: Schibsted Grotesk for headings, Instrument Sans for the product (its italic for people), DM Mono for the machine */
+  --font-display: "Schibsted Grotesk", "Schibsted Grotesk Fallback", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", "Instrument Sans Fallback", system-ui, sans-serif;
+  --font-mono: "DM Mono", "DM Mono Fallback", ui-monospace, monospace;
+  /* Vietnamese words: the shipped faces are latin only, so a whole Vietnamese phrase is set in one system face that has
+     every Vietnamese letter, never a mix of two faces inside one word. */
+  --font-vi: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif;
+  --step-caption: 0.8125rem;
   --step-small: 0.875rem;
   --step-body: clamp(1rem, 0.96rem + 0.18vw, 1.0625rem);
-  --step-lead: clamp(1.125rem, 1.04rem + 0.4vw, 1.3125rem);
-  --step-title: clamp(1.25rem, 1.12rem + 0.6vw, 1.625rem);
-  --step-h2: clamp(1.75rem, 1.38rem + 1.6vw, 2.75rem);
-  --step-h1: clamp(2.5rem, 1.55rem + 4.1vw, 5rem);
+  --step-lead: clamp(1.125rem, 1.04rem + 0.4vw, 1.375rem);
+  --step-title: clamp(1.25rem, 1.12rem + 0.5vw, 1.625rem);
+  /* The heading floors also follow the width, so one long word fits a 320 px screen at a 200 % text size. */
+  --step-h2: clamp(min(2rem, 10vw), 1.4rem + 2.2vw, 3.5rem);
+  --step-h1: clamp(min(2.75rem, 12vw), 1.6rem + 4.4vw, 5.25rem);
   --step-display: clamp(3rem, 1.75rem + 5.6vw, 7rem);
 
   /* Space (4 px base), radii, layout */
@@ -60,10 +73,10 @@
   --space-10: 4rem;
   --space-11: 5rem;
   --space-12: 6rem;
-  --radius-chip: 0.5rem;
-  --radius-card: 1rem;
+  --radius-chip: 0.625rem;
+  --radius-card: 0.875rem;
   --radius-pill: 999px;
-  --frame: 76rem;
+  --frame: 80rem;
 
   /* Motion (mirrors web/src/motion.ts; the test keeps them equal) */
   --dur-instant: 90ms;

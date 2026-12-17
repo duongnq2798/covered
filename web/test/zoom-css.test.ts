@@ -34,6 +34,6 @@ describe("text zoom never widens the landing", () => {
     expect(block(read("../src/ui/crossfade-word.module.css"), "@media (max-width: 20em)")).toMatch(/white-space:\s*normal/);
     expect(block(css, "@media (max-width: 20em)")).toMatch(/grid-template-areas:\s*"avatar name" "pill pill"/);
     // The phase tabs wrap as boxes as wide as their words, never into columns narrower than a time.
-    expect(block(read("../src/landing/hero.module.css"), ".phases {")).toMatch(/flex-wrap:\s*wrap/);
+    expect(block(read("../src/landing/run-stage.module.css"), ".phases {")).toMatch(/flex-wrap:\s*wrap/);
   });
 });

@@ -10,7 +10,7 @@ export function ProofLine() {
     <p className={s.proof} data-proof="">
       <span>Every step here is written down</span>
       <span aria-hidden="true">·</span>
-      <a href="/#how-it-works">how it works<Glyph name="arrow" size={12} /></a>
+      <a href="/#tests">see the tests<Glyph name="arrow" size={12} /></a>
     </p>
   );
 }

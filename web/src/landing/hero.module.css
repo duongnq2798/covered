@@ -1,109 +1,92 @@
+/* The stage hero: the words on five or six columns, the receipt on a leaf tray on the rest. */
 .hero {
-  padding-block: var(--space-4) var(--space-10);
+  padding-block: var(--space-7) var(--space-10);
   overflow: clip;
 }
 @media (min-width: 64rem) {
   .hero {
-    padding-block: var(--space-6) var(--space-11);
+    padding-block: var(--space-9) var(--space-12);
+  }
+  .copy {
+    padding-block-start: var(--space-8);
   }
 }
-/* One column at every width (spec §3.3): the copy, centred, then the product frame under it, close enough that the
-   shift and the first person show in the first screen (1440×900 and 390×844, web/e2e/hero.spec.ts). */
 .grid {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-7);
   align-items: start;
-}
-@media (min-width: 64rem) {
-  .grid {
-    gap: var(--space-6);
-  }
 }
 .grid > * {
   min-width: 0;
 }
+@media (min-width: 64rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "copy tray" "reals tray";
+    grid-template-rows: auto 1fr;
+    gap: var(--space-8) var(--space-10);
+    align-items: start;
+  }
+  .copy {
+    grid-area: copy;
+  }
+  .tray {
+    grid-area: tray;
+  }
+  .heroReals {
+    grid-area: reals;
+  }
+}
 .copy {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  justify-items: center;
-  max-width: 64rem;
-  margin-inline: auto;
-  text-align: center;
+  justify-items: start;
 }
 @media (min-width: 40rem) {
   .copy {
     gap: var(--space-5);
   }
 }
+/* Two lines wide ("Every call-out / leaves a receipt."), three on a phone; never a word alone on a line. */
 .copy h1 {
-  font-size: clamp(2.5rem, 1.6rem + 3.6vw, 4.5rem);
-  line-height: 1.02;
-  max-width: none;
+  /* The floor also follows the width, so "call-out" (never broken) fits a 320 px screen at a 200 % text size. */
+  font-size: clamp(min(2.6rem, 12vw), 1.6rem + 3.4vw, 4.5rem);
 }
-/* Each sentence stays whole: it wraps as a unit before it breaks inside itself. */
-.line {
-  display: inline-block;
-}
-@media (max-width: 23.5rem) {
-  /* 320 px: "Go back to bed." must fit one line. */
-  .copy h1 {
-    font-size: 2.25rem;
-  }
+/* "call-out" never breaks at its hyphen. */
+.nw {
+  white-space: nowrap;
 }
 .lead {
   font-size: var(--step-lead);
-  color: var(--muted);
-  max-width: 36rem;
+  color: var(--ink);
+  max-width: 34rem;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   align-items: flex-start;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 .actions > span {
   display: grid;
-  justify-items: center;
   gap: var(--space-1);
 }
-.actions > span > button {
-  white-space: nowrap;
-}
-.actions > span > span {
-  margin-top: 0;
-  max-width: 22rem;
-  line-height: 1.4;
-}
 @media (max-width: 39.99rem) {
-  /* Phones (spec §3.0): both buttons full width, the reason under the outline one. */
+  /* Phones: every action full width, the reason under a disabled one. */
   .actions {
     display: grid;
     inline-size: 100%;
-    justify-items: stretch;
-    gap: var(--space-3);
-  }
-  .actions > span {
-    justify-items: stretch;
-  }
-  .actions > span > button {
-    white-space: normal;
-  }
-  .actions > span > span {
-    max-width: none;
+    gap: var(--space-2);
   }
 }
-/* The honest line (spec §3.3 item 5) and the live slot: two small lines kept together under the actions, so the
-   Board's first row still shows in the first screen (web/e2e/hero.spec.ts). */
 .meta {
   display: grid;
-  justify-items: center;
   gap: var(--space-1);
 }
 .honest {
   font-size: var(--step-small);
   color: var(--muted);
+  max-width: 34rem;
 }
 /* Reserved whether or not there is a live line (it arrives after a fetch): its arrival moves nothing. */
 .live {
@@ -115,94 +98,88 @@
   }
 }
 
-.stage {
+/* The tray: tinted plastic under the product. The receipt sits on it, the real-call cards under it. */
+.tray {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  min-width: 0;
-}
-.frame {
-  position: relative;
-}
-/* The run's sentence ("Simulated run: …"), as the slider's caption. */
-.caption {
-  margin-block-start: calc(-1 * var(--space-2));
-}
-/* Phase tabs (spec §3.5 gallery): the word, then its time; the current step is filled, by state, not by hover. On a phone
-   they share the band's width under the window; wide, they sit at the right of the band's header. */
-.phases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.phases > * {
-  flex: 1 1 auto;
+  padding: var(--space-3);
+  border-radius: calc(var(--radius-card) + var(--space-3));
+  background: var(--tray-leaf);
 }
 @media (min-width: 40rem) {
-  .phases > * {
-    flex: none;
+  .tray {
+    padding: var(--space-5);
+    border-radius: calc(var(--radius-card) + var(--space-5));
   }
 }
-.phase {
-  display: grid;
-  align-content: center;
-  gap: 0;
-  min-block-size: 44px;
-  padding: var(--space-1) var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-chip);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  line-height: 1.3;
-  text-align: start;
-  cursor: pointer;
-}
-.phaseWord { font-size: var(--step-small); font-weight: 600; }
-.phase time { font-size: var(--step-caption); color: var(--muted); font-variant-numeric: tabular-nums; }
-.phase[aria-current="step"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
-.phase[aria-current="step"] time { color: var(--on-ink); }
 
-/* The event list. Every row is always there; rows the playhead has not reached are invisible, so the height is constant. */
-.events summary {
-  cursor: pointer;
-  font-size: var(--step-small);
-  font-weight: 600;
-  padding-block: var(--space-2);
-}
-.eventsOpen {
-  display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  /* Under reduced motion the list is simply open, from the first paint. */
-  .events {
-    display: none;
-  }
-  .eventsOpen {
-    display: grid;
-    gap: var(--space-3);
-  }
-}
-.rows {
+.reals {
   display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  list-style: none;
-  font-size: var(--step-small);
-}
-.rows li {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
   gap: var(--space-3);
+  list-style: none;
 }
-@media (max-width: 22em) {
-  .rows li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
+@media (min-width: 40rem) {
+  .reals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.rows li[data-reached="false"] {
-  visibility: hidden;
+.real {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--step-small);
 }
-.rows time {
+.realHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.realHead time {
+  font-family: var(--font-mono);
+  font-size: var(--step-caption);
   color: var(--muted);
+}
+.realTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--covered);
+  color: var(--on-covered);
+  font-size: var(--step-caption);
+  font-weight: 600;
+}
+.figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.figs dt {
+  font-size: var(--step-caption);
+  color: var(--muted);
+}
+.figs dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.realLine {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.build {
+  white-space: nowrap;
+}
+.build code {
+  color: var(--ink);
 }

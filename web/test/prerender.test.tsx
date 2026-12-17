@@ -23,14 +23,17 @@ afterEach(() => {
 describe("prerendering /", () => {
   it("renders the landing's words without JavaScript, and never touches a lazy route", async () => {
     const html = await render("/");
-    expect(html).toContain("Call in sick.");
-    expect(html).toContain("01 Hears");
-    expect(html).toContain("04 Books and tells");
-    expect(html).toContain("Proof and limits");
+    expect(html).toMatch(/<h1[^>]*>Every <span[^>]*>call-out<\/span> leaves a receipt\.<\/h1>/);
+    expect(html).toContain("1. Three phones ring at once.");
+    expect(html).toContain("4. When a call goes wrong.");
+    expect(html).toContain("What is real today.");
     expect(html).toContain('data-warm="off"');
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain('href="/#how-it-works"');
-    expect(html).toContain('id="how-it-works"');
+    // The header and the proof line link to sections the prerendered page holds.
+    for (const id of ["calls", "tests"]) {
+      expect(html).toContain(`href="/#${id}"`);
+      expect(html).toContain(`id="${id}"`);
+    }
     expect(html).not.toMatch(/<script|<style/);
     expect(loaded).toEqual({ board: 0, replay: 0 });
   });

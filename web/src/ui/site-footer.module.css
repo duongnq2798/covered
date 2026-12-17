@@ -1,7 +1,5 @@
 .footer {
-  padding-block: var(--space-10) var(--space-8);
-  background: var(--sunken);
-  color: var(--ink);
+  padding-block: var(--space-11) var(--space-8);
 }
 .grid {
   display: grid;
@@ -9,16 +7,24 @@
 }
 @media (min-width: 48rem) {
   .grid {
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
   }
 }
-.brand {
+.letter {
   display: grid;
-  gap: var(--space-3);
-  max-width: 28rem;
+  gap: var(--space-4);
+  max-width: 30rem;
 }
-.brand p {
-  color: var(--muted);
+.letter p {
+  color: var(--on-deep-muted);
+}
+.letter .sign {
+  font-family: var(--font-display);
+  font-size: var(--step-h2);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--on-deep);
 }
 .col {
   display: grid;
@@ -26,9 +32,11 @@
   gap: var(--space-3);
 }
 .col h2 {
+  font-family: var(--font-sans);
   font-size: var(--step-small);
   font-weight: 600;
-  color: var(--muted);
+  letter-spacing: 0;
+  color: var(--on-deep-muted);
 }
 .col ul {
   list-style: none;
@@ -42,15 +50,16 @@
 .facts {
   grid-column: 1 / -1;
   padding-top: var(--space-6);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--deep-line);
   font-size: var(--step-caption);
-  color: var(--muted);
+  color: var(--on-deep-muted);
 }
 .wordmark {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  font-family: var(--font-display);
   font-size: var(--step-title);
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }

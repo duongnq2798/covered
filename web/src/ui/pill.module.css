@@ -3,12 +3,12 @@
   align-items: center;
   /* rem-sized, but never more than a share of a narrow screen: a bigger root font size must wrap the words, not widen the page. */
   gap: min(var(--space-3), 3vw);
-  min-height: 2.75rem;
+  min-height: 3rem;
   padding: var(--space-1) var(--space-1) var(--space-1) min(var(--space-5), 6vw);
-  border: 1px solid var(--sunrise);
-  border-radius: var(--radius-pill);
-  background: var(--sunrise);
-  color: var(--on-sunrise);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-chip);
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -17,21 +17,21 @@
 .round {
   display: grid;
   place-items: center;
-  width: min(2.25rem, 10vw);
-  height: min(2.25rem, 10vw);
+  width: min(2.5rem, 10vw);
+  height: min(2.5rem, 10vw);
   flex: none;
-  border-radius: var(--radius-pill);
+  border-radius: calc(var(--radius-chip) - 3px);
   background: var(--surface);
-  color: var(--sunrise);
+  color: var(--accent);
 }
 .secondary {
-  background: transparent;
+  background: var(--surface);
   color: var(--ink);
-  border-color: var(--ink);
+  border-color: var(--line-strong);
 }
 .secondary .round {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--sunken);
+  color: var(--ink);
 }
 /* Phones (spec §3.0): both buttons go full width. */
 @media (max-width: 39.99rem) {
@@ -61,11 +61,17 @@
   .pill .round {
     transition: transform var(--dur-quick) var(--ease-out-expo);
   }
+  .pill {
+    transition: transform var(--dur-quick) var(--ease-out-expo);
+  }
+  .pill:hover {
+    transform: translateY(-1px);
+  }
   .pill:hover .round {
     transform: translateX(2px);
   }
   .pill:active {
-    transform: scale(0.98);
+    transform: translateY(0) scale(0.98);
   }
 }
 /* Reduced motion: no movement; the arrow button crossfades by opacity over 120 ms and every word and colour stays. */

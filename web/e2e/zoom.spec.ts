@@ -24,7 +24,7 @@ for (const size of [16, 20, 24, 32] as const) {
       const page = context.pages()[0] ?? (await context.newPage());
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
-        for (const path of ["/", "/status", held, REPLAY]) {
+        for (const path of ["/", "/status", "/docs", "/privacy", held, REPLAY]) {
           const at = `${path.slice(0, 8)}@${width}`;
           await page.goto(path);
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeAttached();

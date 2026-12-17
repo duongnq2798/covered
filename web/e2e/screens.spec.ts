@@ -34,7 +34,7 @@ for (const [width, height] of WIDTHS) {
 }
 
 // The landing's first frame with motion allowed, and spec §3.3's first viewport: on the light canvas, the whole offer
-// (eyebrow, headline, lead, both actions, honest line) fits the first screen at every width, and the one product frame starts under it.
+// (eyebrow, headline, lead, both actions, honest line) fits the first screen at every width, with the receipt's head.
 for (const [width, height] of WIDTHS) {
   test(`landing first frame at ${width}px`, async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
@@ -44,13 +44,13 @@ for (const [width, height] of WIDTHS) {
     await ready(page, "/");
     const hero = page.locator("section[aria-labelledby='hero-heading']");
     // The light canvas (--paper), and no night hero (spec §3.0, §3.3).
-    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(250, 248, 243)");
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe("rgb(250, 247, 239)");
     await expect(page.locator(".night, [data-sky]")).toHaveCount(0);
-    // The hero holds exactly one product frame: the Board itself.
-    await expect(hero.locator("[data-frame]")).toHaveCount(1);
-    await expect(hero.locator("[data-frame]").getByRole("list", { name: "Who Covered called at once" })).toBeVisible();
+    // The hero holds exactly one product object: the receipt of the recorded run. The run itself plays in section 1.
+    await expect(hero.getByRole("article", { name: "Receipt" })).toHaveCount(1);
+    await expect(hero.locator("[data-frame]")).toHaveCount(0);
     // The whole offer is in the first viewport.
-    const honest = hero.getByText("Built on Twilio Voice", { exact: false });
+    const honest = hero.getByText(/^You play Minh, the caregiver who gets the call\./);
     const parts = [
       hero.locator(".eyebrow").first(),
       hero.getByRole("heading", { level: 1 }),
@@ -63,9 +63,8 @@ for (const [width, height] of WIDTHS) {
       const box = (await part.boundingBox())!;
       expect(box.y + box.height, `${await part.textContent()} at ${width}px`).toBeLessThanOrEqual(height);
     }
-    // The frame starts under the copy, never beside or over it.
-    const honestBox = (await honest.boundingBox())!;
-    expect((await hero.locator("[data-frame]").boundingBox())!.y).toBeGreaterThan(honestBox.y + honestBox.height);
+    // The receipt's head is on the first screen too: beside the copy when wide, under it on a phone.
+    expect((await hero.getByRole("heading", { name: "Receipt", exact: true }).boundingBox())!.y).toBeLessThan(height);
     await page.screenshot({ path: join(OUT, `landing-first-frame-${width}.png`), fullPage: true });
   });
 }

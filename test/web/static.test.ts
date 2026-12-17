@@ -46,7 +46,9 @@ describe("the web app", () => {
     expect(home.headers["cache-control"]).toBe("no-cache");
     expect(home.headers["content-security-policy"]).toContain("default-src 'self'");
     expect(home.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
-    expect(home.headers["content-security-policy"]).not.toMatch(/https?:/);
+    // The only other origin is the demo video's player, which may be framed and nothing else.
+    expect(home.headers["content-security-policy"]).toContain("frame-src https://www.youtube-nocookie.com");
+    expect(String(home.headers["content-security-policy"]).replace("frame-src https://www.youtube-nocookie.com", "")).not.toMatch(/https?:/);
     for (const url of ["/board/cmp_1", "/campaigns/cmp_1/replay", "/status", "/status/"]) {
       const res = await app.inject({ method: "GET", url });
       expect([url, res.statusCode, res.body]).toEqual([url, 200, "<!doctype html><title>app</title>"]);

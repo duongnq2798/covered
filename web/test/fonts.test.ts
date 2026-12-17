@@ -32,7 +32,7 @@ describe("self-hosted fonts", () => {
   });
 
   it("ship each family's SIL Open Font License", () => {
-    for (const name of ["geist", "geist-mono", "instrument-serif"]) {
+    for (const name of ["schibsted-grotesk", "instrument-sans", "dm-mono"]) {
       expect(readFileSync(join(ROOT, "web", "public", "fonts", `OFL-${name}.txt`), "utf8")).toContain("SIL Open Font License");
     }
   });
@@ -44,7 +44,7 @@ describe("self-hosted fonts", () => {
 
   it("give every fallback face its size and vertical metric overrides", async () => {
     const css = await buildFontsCss();
-    for (const family of ["Geist Fallback", "Geist Mono Fallback", "Instrument Serif Fallback"]) {
+    for (const family of ["Schibsted Grotesk Fallback", "Instrument Sans Fallback", "DM Mono Fallback"]) {
       const faces = css.split("@font-face").filter((f) => f.includes(`font-family: "${family}"`));
       expect(faces.length, family).toBeGreaterThan(0);
       for (const face of faces) for (const prop of ["size-adjust", "ascent-override", "descent-override"]) expect(face, `${family} ${prop}`).toContain(prop);
@@ -67,57 +67,77 @@ describe("self-hosted fonts", () => {
     expect(css).not.toMatch(/Fallback: /);
   });
 
-  it("size the Geist fallbacks from measured widths: Arial Bold already matches Geist 600", async () => {
+  it("give every shipped face a fallback of the same weight and style", async () => {
     const css = await buildFontsCss();
-    const sizes = [...css.matchAll(/font-family: "Geist Fallback";[^}]*?font-weight: (\d+);[^}]*?size-adjust: ([\d.]+)%/g)].map((m) => [Number(m[1]), Number(m[2])]);
-    expect(sizes.map(([w]) => w)).toEqual([400, 600]);
-    for (const [, pct] of sizes) expect(pct).toBeGreaterThan(98);
-    for (const [, pct] of sizes) expect(pct).toBeLessThan(104);
+    for (const f of FONT_FILES) {
+      const faces = css.split("@font-face").filter((b) => b.includes(`font-family: "${f.family} Fallback";`)
+        && b.includes(`font-weight: ${f.weight};`) && b.includes(`font-style: ${f.style};`));
+      expect(faces, `${f.family} ${f.weight} ${f.style}`).toHaveLength(1);
+    }
   });
 
-  it("also stand in for Geist on Linux and ChromeOS, with the metric-compatible Arimo and Liberation Sans", async () => {
+  it("also stand in for the sans faces on Linux and ChromeOS, with the metric-compatible Arimo and Liberation Sans", async () => {
     const css = await buildFontsCss();
-    const faces = css.split("@font-face").filter((f) => f.includes(String.fromCharCode(34) + "Geist Fallback" + String.fromCharCode(34)));
-    expect(faces).toHaveLength(2);
-    for (const face of faces) expect(face).toMatch(/local\(.Liberation Sans( Bold)?.\).*local\(.Arimo( Bold)?.\)/);
+    const faces = css.split("@font-face").filter((f) => /font-family: "(?:Schibsted Grotesk|Instrument Sans) Fallback"/.test(f));
+    expect(faces).toHaveLength(4);
+    for (const face of faces) expect(face).toMatch(/local\(.Liberation Sans( Bold| Italic)?.\).*local\(.Arimo( Bold| Italic)?.\)/);
   });
 
-  it("stands in for Geist 600 with the Bold faces on Linux, never the Regular ones", async () => {
+  it("stands in for the 600 and 700 weights with the Bold faces on Linux, never the Regular ones", async () => {
     const css = await buildFontsCss();
-    const faces = css.split("@font-face").filter((f) => f.includes(String.fromCharCode(34) + "Geist Fallback" + String.fromCharCode(34)));
-    const bold = faces.find((f) => f.includes("font-weight: 600"))!;
-    const regular = faces.find((f) => f.includes("font-weight: 400"))!;
-    expect(bold).toContain("local('Liberation Sans Bold')");
-    expect(bold).toContain("local('Arimo Bold')");
-    expect(bold).not.toMatch(/local\('(?:Liberation Sans|Arimo)'\)/);
-    expect(regular).toMatch(/local\('Liberation Sans'\)/);
-    expect(regular).not.toContain("Bold");
-    expect(bold).toContain("size-adjust: 99.9000%");
+    const faces = css.split("@font-face").filter((f) => /font-family: "(?:Schibsted Grotesk|Instrument Sans) Fallback"/.test(f));
+    const bold = faces.filter((f) => /font-weight: (?:600|700);/.test(f));
+    const regular = faces.filter((f) => f.includes("font-weight: 400") && f.includes("font-style: normal"));
+    const italic = faces.filter((f) => f.includes("font-style: italic"));
+    expect([bold.length, regular.length, italic.length]).toEqual([2, 1, 1]);
+    for (const face of bold) {
+      expect(face).toContain("local('Liberation Sans Bold')");
+      expect(face).toContain("local('Arimo Bold')");
+      expect(face).not.toMatch(/local\('(?:Liberation Sans|Arimo)'\)/);
+    }
+    for (const face of regular) {
+      expect(face).toMatch(/local\('Liberation Sans'\)/);
+      expect(face).not.toMatch(/Bold|Italic/);
+    }
+    for (const face of italic) {
+      expect(face).toContain("local('Liberation Sans Italic')");
+      expect(face).not.toContain("Bold");
+    }
   });
 
-  it("never swap a preloaded face after the first paint; the faces no page preloads still swap in", async () => {
-    // A late Geist moved the header (Lighthouse CLS 0.0002 on the replay): the fallback is matched on average widths only.
+  it("never swap a face after the first paint: every face is there by then or not at all", async () => {
+    // A late face moved text (a button changed width when it arrived): the fallback is matched on average widths only.
     const css = await buildFontsCss();
     for (const f of FONT_FILES) {
       const face = css.split("@font-face").find((b) => b.includes(`url("../fonts/${f.file}.woff2")`))!;
-      expect(face, f.file).toContain(FIRST_PAINT_FONTS.includes(f.file) ? "font-display: optional;" : "font-display: swap;");
+      expect(face, f.file).toContain("font-display: optional;");
     }
+    expect(css).not.toContain("font-display: swap");
   });
 
   it("preload only first-paint files that exist", () => {
     expect(FIRST_PAINT_FONTS.every((name) => FONT_FILES.some((f) => f.file === name))).toBe(true);
   });
 
+  it("put the heading face and the body faces (400 and 600) on every first paint, nothing else", () => {
+    expect(FIRST_PAINT_FONTS).toEqual(["schibsted-grotesk-latin-700-normal", "instrument-sans-latin-400-normal", "instrument-sans-latin-600-normal"]);
+  });
+
   it("cover every character in our own source, copy and recorded runs", () => {
-    const ranges = parseRanges(latinRange("@fontsource/geist"));
-    const inRange = (cp: number) => ranges.some(([a, b]) => cp >= a && cp <= b);
+    const ranges = [...new Set(FONT_FILES.map((f) => f.pkg))].map((pkg) => parseRanges(latinRange(pkg)));
+    const inRange = (cp: number) => ranges.every((r) => r.some(([a, b]) => cp >= a && cp <= b));
     const bad: string[] = [];
     for (const file of walk(WEB_SRC)) {
       for (const ch of new Set(readFileSync(file, "utf8"))) {
         const cp = ch.codePointAt(0)!;
-        if (!inRange(cp)) bad.push(`${relative(WEB_SRC, file)}: U+${cp.toString(16).toUpperCase().padStart(4, "0")} ${ch}`);
+        if (!inRange(cp)) bad.push(`${relative(WEB_SRC, file).replace(/\\/g, "/")}: U+${cp.toString(16).toUpperCase().padStart(4, "0")} ${ch}`);
       }
     }
-    expect(bad).toEqual([]);
+    // The one Vietnamese phrase (the #hear quote, lang="vi"): the shipped faces have no Vietnamese subset, so the whole
+    // phrase is set in --font-vi, a system face with every Vietnamese letter (base.css :lang(vi)). Anything else fails.
+    const VIETNAMESE = ["landing/sections.tsx: U+1EA1 ạ", "landing/sections.tsx: U+1ECB ị", "landing/sections.tsx: U+1ED1 ố"];
+    expect(bad.sort()).toEqual(VIETNAMESE);
+    expect(readFileSync(join(WEB_SRC, "landing/sections.tsx"), "utf8")).toContain('<span lang="vi"');
+    expect(readFileSync(join(WEB_SRC, "styles/base.css"), "utf8")).toMatch(/:lang\(vi\),\s*\.voice-human:lang\(vi\) \{\s*font-family: var\(--font-vi\);/);
   });
 });

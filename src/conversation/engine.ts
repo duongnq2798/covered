@@ -157,6 +157,11 @@ export class ConversationEngine {
       rec.spoken += spoken;
     };
 
+    // A tool's outcome line ("You're booked...") the caller has not heard yet: set by a tool result that carries one,
+    // cleared once the model speaks. Ending the call on top of it would hang up on news the caller never got (live run
+    // 2026-12-17: accept_shift won, then end_call with no words, and Minh heard silence and a hang-up).
+    let unheardSay = false;
+    let endHeld = false;
     try {
       for (let round = 0; round < maxRounds; round++) {
         let spokenThisRound = "";
@@ -196,6 +201,7 @@ export class ConversationEngine {
         }
         if (spokenThisRound) speaker.say("", true);
         rec.spoken += spokenThisRound;
+        if (spokenThisRound.trim()) unheardSay = false;
         this.items.push(done.assistant);
         unanswered = done.assistant.toolCalls;
 
@@ -212,6 +218,26 @@ export class ConversationEngine {
         if (controller.signal.aborted) {
           rec.interrupted = true;
           return;
+        }
+
+        const terminal = this.o.terminalTools ?? ["end_call"];
+        const ending = done.assistant.toolCalls.every((c) => terminal.includes(c.name));
+        if (ending && unheardSay && !endHeld) {
+          // Hold the hang-up once and send the model back to say the outcome, in the call's own language.
+          endHeld = true;
+          this.items.push({
+            kind: "tool_results",
+            results: done.assistant.toolCalls.map((c) => ({
+              toolCallId: c.id,
+              content: JSON.stringify({
+                ok: false, error: "caller_has_not_heard_the_result", retryable: true,
+                say: "The caller has not heard the last result yet. Tell them now (the tool's say text, in the language of this call), say a short goodbye, then call end_call.",
+              }),
+              isError: true,
+            })),
+          });
+          unanswered = [];
+          continue;
         }
 
         let fillerSaid = false;
@@ -240,10 +266,10 @@ export class ConversationEngine {
         }
         this.items.push({ kind: "tool_results", results });
         unanswered = [];
+        if (results.some((r) => { try { const j = JSON.parse(r.content) as { ok?: unknown; say?: unknown }; return j.ok === true && typeof j.say === "string" && j.say.trim() !== ""; } catch { return false; } })) unheardSay = true;
         // The model's next words follow a filler it did not write: tell it, so it does not repeat itself.
         if (fillerSaid) this.items.push({ kind: "operator", text: `While the tools ran you said "${fillerLine}" to the caller.` });
-        const terminal = this.o.terminalTools ?? ["end_call"];
-        if (done.assistant.toolCalls.every((c) => terminal.includes(c.name))) return;
+        if (ending) return;
         if (controller.signal.aborted) {
           rec.interrupted = true;
           return;

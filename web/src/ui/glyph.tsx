@@ -51,7 +51,7 @@ export function Glyph({ name, size = 16, title }: { name: GlyphName; size?: numb
 export function Mark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect x="2" y="9" width="28" height="14" rx="3" fill="var(--ink)" />
+      <rect x="2" y="9" width="28" height="14" rx="3" fill="currentColor" />
       <rect x="12" y="11" width="10" height="10" rx="2" fill="var(--covered)" />
     </svg>
   );

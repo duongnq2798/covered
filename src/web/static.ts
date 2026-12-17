@@ -20,11 +20,14 @@ const TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-/** No third-party origin anywhere: fonts, scripts, styles and the API are all ours (privacy: no trackers, no CDN). */
+/**
+ * No third-party origin but one: fonts, scripts, styles and the API are all ours (privacy: no trackers, no CDN). The one
+ * exception is the demo video's player, framed from youtube-nocookie.com, and only once someone opens it.
+ */
 export const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": [
     "default-src 'self'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'", "img-src 'self' data:",
-    "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+    "font-src 'self'", "connect-src 'self'", "frame-src https://www.youtube-nocookie.com", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
   ].join("; "),
   "cross-origin-opener-policy": "same-origin",
   "permissions-policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=()",

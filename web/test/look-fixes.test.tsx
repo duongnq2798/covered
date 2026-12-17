@@ -12,11 +12,14 @@ import { saidYesNotBooked } from "../src/board/words";
 import { peopleHeading } from "../src/board/people";
 import { shiftStatusLine } from "../src/board/shift-card";
 import { heroFrame, frameCast } from "../src/landing/hero-frame";
+import { REAL_CALLS, TEST_COUNTS } from "../src/landing/evidence";
 import { Hero } from "../src/landing/hero";
+import { RunStage } from "../src/landing/run-stage";
 import { LandingSections } from "../src/landing/sections";
 import { demoRun } from "../src/runs/demo-run";
 import { timerReading } from "../src/ui/mono-timer";
 import { MonoTimer } from "../src/ui/mono-timer";
+import { SiteFooter } from "../src/ui/site-footer";
 import { UntrustedText } from "../src/ui/untrusted-text";
 import { BARE_CLOCK } from "../src/words/plain-language";
 import { callerLine, glueLabel, keepNumberWithUnit, nameList, railEventText } from "../src/words/vocabulary";
@@ -124,9 +127,9 @@ describe("L2: 'hears' only for a line that was said", () => {
     expect(callerLine(noCallback)!.planned).toBe(false);
     expect(heroFrame(noCallback, frameCast(noCallback)).caller!.hearsPlanned).toBe(false);
   });
-  it("the hero frame says 'will hear' for the planned line, at the last frame (reduced motion plays it to the end)", () => {
+  it("the run's frame says 'will hear' for the planned line, at the last frame (reduced motion plays it to the end)", () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} }));
-    const { container } = render(<Hero run={demoRun} />);
+    const { container } = render(<RunStage run={demoRun} />);
     const text = container.querySelector("[data-frame]")!.textContent!;
     expect(text).toContain("Lan will hear");
     expect(text).not.toMatch(/Lan hears/);
@@ -144,13 +147,19 @@ describe("L3: no 24-hour clock and no ISO date in anything a reader sees", () =>
   };
   const H24 = BARE_CLOCK;
   const ISO = /\d{4}-\d{2}-\d{2}/;
-  it("the landing (hero rail and sections)", () => {
-    const a = render(<Hero run={demoRun} />).container;
-    const b = render(<LandingSections run={demoRun} />).container;
-    for (const text of [clockless(a), clockless(b)]) {
+  it("the landing (the hero's receipt, the run's frame and the sections)", () => {
+    const roots = [Hero, RunStage, LandingSections].map((C) => render(<C run={demoRun} />).container);
+    // A dated record (the hero's real-call cards, the evidence rows, the #hear aside) reads "Dec 13, 2026"; the ISO date
+    // is only in its <time datetime>, for machines.
+    let stamps = 0;
+    for (const root of roots) {
+      const c = root.cloneNode(true) as Element;
+      for (const t of c.querySelectorAll("time")) if (/^\d{4}-\d{2}-\d{2}$/.test(t.getAttribute("datetime") ?? "")) { stamps++; expect(t.textContent).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/); }
+      const text = clockless(c);
       expect(text).not.toMatch(H24);
       expect(text).not.toMatch(ISO);
     }
+    expect(stamps).toBe(REAL_CALLS.length * 2 + TEST_COUNTS.filter((t) => t.date).length + 1);
   });
   it("the gate catches a lone one-digit hour and leaves spelled times and durations alone", () => {
     for (const bad of ["until 5:12.", "until 0:30.", "at 17:05", "5:12"]) expect(bad, bad).toMatch(H24);
@@ -229,8 +238,8 @@ describe("L5: a number never parts from its unit", () => {
   it("the Lan hears box and the Not-called list keep times whole", () => {
     render(<CallerHears board={filled} />);
     expect(screen.getByRole("region", { name: /Lan/ }).textContent).toContain(`8${NB}a.m.`);
-    const { container } = render(<LandingSections run={demoRun} />);
-    const list = container.querySelector("ul[aria-label='Not called under your rules']")!;
+    render(<LandingSections run={demoRun} />);
+    const list = screen.getByRole("table", { name: /^Not called, and why/ });
     expect(list.textContent).toContain(`8:00${NB}a.m.–12:00${NB}p.m.`);
     expect(list.textContent).not.toMatch(/\d:\d\d [ap]\.m\./); // never a plain space between a time and its a.m./p.m.
   });
@@ -347,12 +356,15 @@ describe("final re-review N1: only the reducer's own clock is spelled, never a t
 });
 
 describe("L9: call-out never breaks at its hyphen", () => {
-  it("the glue list uses a non-breaking hyphen in headings", () => {
+  it("the glue list uses a non-breaking hyphen in headings, and the hero keeps it whole with no-wrap", () => {
     expect(glueLabel("Watch a call-out get covered.")).toBe(`Watch a call${HY}out get covered.`);
     const { container } = render(<LandingSections run={demoRun} />);
     const h = [...container.querySelectorAll("h2")].map((n) => n.textContent);
-    expect(h.some((t) => t!.includes(`call${HY}out`))).toBe(true);
     expect(h.some((t) => /call-out/.test(t!))).toBe(false);
+    // The hero's h1 keeps the plain hyphen (it is read aloud and copied) inside a span that never wraps.
+    const hero = render(<Hero run={demoRun} />).container;
+    expect(hero.querySelector("h1 > span")!.textContent).toBe("call-out");
+    expect(CSS("landing/hero.module.css")).toMatch(/\.nw\s*\{\s*white-space:\s*nowrap;/);
   });
 });
 
@@ -363,9 +375,12 @@ describe("L8, L10, L14: layout and wording", () => {
   it("the staff pages keep a 16px gutter on a phone", () => {
     expect(CSS("staff/staff.module.css")).toMatch(/\.page \{[^}]*padding-inline: var\(--space-4\)/);
   });
-  it("the footer says licenses (US English)", () => {
-    expect(CSS("ui/site-footer.tsx")).toContain("Font licenses");
-    expect(CSS("ui/site-footer.tsx")).not.toContain("licences");
+  // US English: "licenses", never "licence", anywhere a reader sees.
+  it("the footer and the landing say licenses (US English)", () => {
+    const text = render(<><LandingSections run={demoRun} /><SiteFooter /></>).container.textContent!;
+    expect(text.match(/\blicences?\b/gi)).toBeNull();
+    expect(text).toContain("Font licenses");
+    expect(text).toContain("MIT license");
   });
 });
 

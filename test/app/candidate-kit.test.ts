@@ -154,7 +154,7 @@ describe("candidate kit: the offer (name, client, time) is spoken only after AMD
   it("a human verdict produces the offer once, before the words the person said while AMD listened", async () => {
     const r = await rig([{ text: ["Great, so is that a yes?"] }]);
     const engine = await r.factory(r.setup, r.speaker, () => {}, r.control);
-    const heard = engine!.handleUtterance("Hello?");
+    const heard = engine!.handleUtterance("Hello, is this about a shift?");
     await r.verdict("human");
     await r.verdict("human"); // a duplicate verdict says nothing more
     await heard;
@@ -163,16 +163,27 @@ describe("candidate kit: the offer (name, client, time) is spoken only after AMD
     expect(laneOf(r)).toEqual([
       "agent: Hi, this is Covered, the AI scheduling line for Northfield Home Care.",
       `agent: ${OFFER}`,
-      "person: Hello?",
+      "person: Hello, is this about a shift?",
       "agent: Great, so is that a yes?",
     ]);
     // The model sees what the caller heard: the greeting, the offer, then their words.
     expect(engine!.items.slice(1, 4)).toEqual([
       { kind: "assistant", spoken: "Hi, this is Covered, the AI scheduling line for Northfield Home Care.", toolCalls: [] },
       { kind: "assistant", spoken: OFFER, toolCalls: [] },
-      { kind: "user", text: "Hello?" },
+      { kind: "user", text: "Hello, is this about a shift?" },
     ]);
     expect(r.repo.lastTurn(r.callId)?.spoken).toBe("Great, so is that a yes?");
+  });
+
+  it("a bare greeting said while AMD listened is answered by the offer itself, not by a second reply", async () => {
+    const r = await rig([{ text: ["Should never be said."] }]);
+    const engine = await r.factory(r.setup, r.speaker, () => {}, r.control);
+    const heard = engine!.handleUtterance("Hello?");
+    await r.verdict("human");
+    await heard;
+    await r.h.coord.idle();
+    expect(r.said).toEqual([OFFER]);
+    expect(laneOf(r)).toContain("person: Hello?");
   });
 
   it("a verdict that beat the relay: the offer follows the greeting as soon as the session binds", async () => {
@@ -268,7 +279,7 @@ describe("candidate kit: a person waiting on the AMD verdict hears one filler", 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const r = await rig([{ text: ["Great, one sec."] }]);
     const engine = await r.factory(r.setup, r.speaker, () => {}, r.control);
-    const heard = engine!.handleUtterance("Hello?");
+    const heard = engine!.handleUtterance("Hello? Who is calling?");
     await wait(3000);
     expect(r.said).toEqual(["One moment."]);
     await r.verdict("human");
@@ -282,7 +293,7 @@ describe("candidate kit: a person waiting on the AMD verdict hears one filler", 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const r = await rig([{ text: ["Hi."] }]);
     const engine = await r.factory(r.setup, r.speaker, () => {}, r.control);
-    const heard = engine!.handleUtterance("Hello?");
+    const heard = engine!.handleUtterance("Hello? Who is calling?");
     await wait(500);
     await r.verdict("human");
     await heard;

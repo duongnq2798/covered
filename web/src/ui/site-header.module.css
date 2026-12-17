@@ -8,16 +8,23 @@
   justify-content: space-between;
   flex-wrap: wrap;
   column-gap: var(--space-4);
-  min-height: 3.5rem;
+  min-height: 4rem;
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: var(--step-lead);
   letter-spacing: -0.03em;
   text-decoration: none;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
 }
 .nav ul {
   display: flex;
@@ -31,8 +38,11 @@
   text-decoration: none;
   padding-block: var(--space-3);
 }
-.nav a:hover {
+.nav a:hover,
+.nav a[aria-current="page"] {
   text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
 }
 /* The account chip and an invisible copy of its signed-out label share one cell, so the slot is the same width whether the
    chip is checking, signed out, signed in, or not loaded yet (a page's loading frame): the nav never moves. */

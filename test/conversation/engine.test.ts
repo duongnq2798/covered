@@ -7,7 +7,8 @@ import type { TurnRecord } from "../../src/domain/types.js";
 import { FakeLlm, type FakeStep } from "../../src/llm/fake.js";
 import type { LlmAdapter, LlmEvent } from "../../src/llm/types.js";
 import { calloutTools } from "../../src/tools/callout.js";
-import { ToolRegistry, type ToolContext } from "../../src/tools/registry.js";
+import { defineTool, ToolRegistry, type ToolContext } from "../../src/tools/registry.js";
+import { z } from "zod";
 
 const NOW = new Date("2026-12-10T10:02:00Z");
 let ctx: ToolContext;
@@ -237,5 +238,55 @@ describe("ConversationEngine", () => {
     expect(engine.busy).toBe(true);
     await p2;
     expect(engine.busy).toBe(false);
+  });
+});
+
+describe("an outcome the caller has not heard", () => {
+  // Live run 2026-12-17: accept_shift won, then the model called end_call without a word and the caregiver heard a hang-up.
+  const booked = defineTool({
+    name: "accept_shift", description: "book", roles: ["callout"], input: z.strictObject({}),
+    async run() { return { ok: true, data: { result: "won" }, say: "You're booked. Thank you so much!" }; },
+  });
+  function engineWithBooking(steps: FakeStep[]) {
+    const llm = new FakeLlm(steps);
+    const engine = new ConversationEngine({ llm, system: "sys", tools: new ToolRegistry([...calloutTools(), booked]), toolContext: ctx, speaker, onTurn: (t) => turns.push(t) });
+    engine.seed([{ kind: "user", text: "[context]" }, { kind: "assistant", spoken: "Can you take it?", toolCalls: [] }]);
+    return { engine, llm };
+  }
+
+  it("holds a silent end_call once and sends the model back to say the result first", async () => {
+    let ended = 0;
+    ctx = { ...ctx, requestEnd: () => { ended++; } };
+    const { engine, llm } = engineWithBooking([
+      { text: [], toolCalls: [{ id: "a1", name: "accept_shift", input: {} }] },
+      { text: [], toolCalls: [{ id: "e1", name: "end_call", input: { outcome: "booked" } }] },
+      { text: ["You're booked, thank you so much! Bye."], toolCalls: [{ id: "e2", name: "end_call", input: { outcome: "booked" } }] },
+    ]);
+    await engine.handleUtterance("Yes, I'll take it. Thank you.");
+    expect(llm.requests).toHaveLength(3);
+    expect(llm.requests[2]!.at(-1)).toMatchObject({ kind: "tool_results", results: [{ toolCallId: "e1", isError: true }] });
+    expect(sent.map((s) => s.token).join("")).toBe("You're booked, thank you so much! Bye.");
+    expect(turns[0]?.spoken).toBe("You're booked, thank you so much! Bye.");
+    expect(ended).toBe(1);
+  });
+
+  it("lets end_call through when the result was already said, and holds it only once", async () => {
+    const { engine, llm } = engineWithBooking([
+      { text: ["Let me book that."], toolCalls: [{ id: "a1", name: "accept_shift", input: {} }] },
+      { text: ["You're booked! Bye."], toolCalls: [{ id: "e1", name: "end_call", input: { outcome: "booked" } }] },
+    ]);
+    await engine.handleUtterance("Yes.");
+    expect(llm.requests).toHaveLength(2);
+
+    sent = [];
+    const second = engineWithBooking([
+      { text: [], toolCalls: [{ id: "a1", name: "accept_shift", input: {} }] },
+      { text: [], toolCalls: [{ id: "e1", name: "end_call", input: { outcome: "booked" } }] },
+      { text: [], toolCalls: [{ id: "e2", name: "end_call", input: { outcome: "booked" } }] },
+      { text: ["SHOULD NOT RUN"] },
+    ]);
+    await second.engine.handleUtterance("Yes.");
+    expect(second.llm.requests).toHaveLength(3);
+    expect(sent.map((s) => s.token).join("")).not.toContain("SHOULD NOT RUN");
   });
 });

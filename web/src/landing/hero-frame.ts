@@ -82,8 +82,19 @@ export function heroFrame(b: BoardState, cast: FrameCast): HeroFrame {
  * widest of them in invisible copies, so a word that changes never moves its row or its neighbours. Only words the run
  * itself reaches: a run that never books never reserves "Covered".
  */
-export function frameWords(events: readonly CampaignEvent[], cast: FrameCast): { status: string[]; people: Record<string, string[]> } {
+export interface FrameLines {
+  /** Every line Lan's card will show: the card is as tall as the tallest of them from the first frame. */
+  hears: { planned: boolean; hears: string | null }[];
+  /** Every stamp and pending line the window's footer will show. */
+  stamps: { title: string | null; next: string | null; pending: string | null }[];
+}
+
+export function frameWords(events: readonly CampaignEvent[], cast: FrameCast): { status: string[]; people: Record<string, string[]> } & FrameLines {
   const status: string[] = [];
+  const hears: FrameLines["hears"] = [];
+  const stamps: FrameLines["stamps"] = [];
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  const addLine = <T extends object>(list: T[], v: T) => { if (!list.some((x) => same(x, v))) list.push(v); };
   const people: Record<string, string[]> = Object.fromEntries(cast.people.map((p) => [p.attemptId, [] as string[]]));
   const add = (list: string[], w: string) => { if (!list.includes(w)) list.push(w); };
   // The playhead shows the board after each instant (every event at that time folded in, engine C10); an empty run shows
@@ -94,8 +105,10 @@ export function frameWords(events: readonly CampaignEvent[], cast: FrameCast): {
     const f = heroFrame(boards[i - 1]!, cast);
     if (f.shift) add(status, f.shift.status.word);
     for (const p of f.people) add(people[p.key]!, p.word);
+    if (f.caller) addLine(hears, { planned: f.caller.hearsPlanned, hears: f.caller.hears });
+    addLine(stamps, { title: f.stamp?.title ?? null, next: f.stamp?.next ?? null, pending: f.stamp ? null : f.pending });
   }
-  return { status, people };
+  return { status, people, hears, stamps };
 }
 
 export interface PhaseTab { key: "callin" | "calling" | "covered"; label: "Call-in" | "Calling" | "Covered"; at: string; ms: number }

@@ -67,6 +67,28 @@ describe("TwilioDialer", () => {
     expect(seen).toEqual(["ringing att_1", "answered att_1 machine", "ended att_1 completed"]);
   });
 
+  it("takes a short greeting before the verdict as a person, and ignores the AMD verdict that comes late (live run 2026-12-17)", async () => {
+    const { rest, dialer, seen } = rig();
+    await dialer.dial(req("att_1"));
+    const sid = rest.sidFor("att_1");
+    await dialer.onStatus("att_1", { callSid: sid, status: "in-progress", durationSec: 0 });
+    expect(await dialer.assumeHuman("att_1")).toBe(true);
+    expect(await dialer.assumeHuman("att_1")).toBe(false);
+    // A noisy line: DetectMessageEnd never hears silence after "Hello?" and says machine at its 30 s timeout.
+    expect(await dialer.onAmd("att_1", { callSid: sid, answeredBy: "machine_end_other" })).toBe(false);
+    expect(seen).toEqual(["answered att_1 human"]);
+  });
+
+  it("never overrides a verdict that already came, nor a leg it does not know", async () => {
+    const { rest, dialer, seen } = rig();
+    await dialer.dial(req("att_1"));
+    const sid = rest.sidFor("att_1");
+    await dialer.onAmd("att_1", { callSid: sid, answeredBy: "machine_end_beep" });
+    expect(await dialer.assumeHuman("att_1")).toBe(false);
+    expect(await dialer.assumeHuman("att_unknown")).toBe(false);
+    expect(seen).toEqual(["answered att_1 machine"]);
+  });
+
   it("maps Twilio's words: no-answer, busy, failed, canceled", async () => {
     const { rest, dialer, seen } = rig();
     for (const [id, status] of [["a", "no-answer"], ["b", "busy"], ["c", "failed"], ["d", "canceled"]] as const) {

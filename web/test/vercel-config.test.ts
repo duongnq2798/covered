@@ -26,8 +26,11 @@ describe("vercel.json, generated from the server's own rules", () => {
       { source: "/try", destination: "/try.html" },
       { source: "/try/:id", destination: "/try-run.html" },
       { source: "/r/:id", destination: "/receipt.html" },
+      { source: "/docs", destination: "/docs.html" },
+      { source: "/privacy", destination: "/privacy.html" },
+      { source: "/terms", destination: "/terms.html" },
     ]);
-    expect(PAGE_DEFS.filter((d) => d.name !== "landing")).toHaveLength(8); // a new page must be added above
+    expect(PAGE_DEFS.filter((d) => d.name !== "landing")).toHaveLength(11); // a new page must be added above
   });
   it("is a plain static site: no build on Vercel, no functions, clean URLs off (the rewrites are exact)", () => {
     expect(config).toMatchObject({ buildCommand: null, framework: null, cleanUrls: false, trailingSlash: false });

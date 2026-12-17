@@ -1,7 +1,6 @@
 import { createFontStack } from "@capsizecss/core";
 import arial from "@capsizecss/metrics/arial";
 import courierNew from "@capsizecss/metrics/courierNew";
-import timesNewRoman from "@capsizecss/metrics/timesNewRoman";
 import { fromFile } from "@capsizecss/unpack/fs";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +14,7 @@ type Metrics = typeof arial;
 
 export interface FontFile {
   family: string;
-  weight: 400 | 600;
+  weight: 400 | 500 | 600 | 700;
   style: "normal" | "italic";
   pkg: string;
   /** File name in the package's files/ folder, without .woff2. */
@@ -23,30 +22,30 @@ export interface FontFile {
   /** The installed system face the fallback stands in with, and its metrics. */
   fallback: Metrics;
   /**
-   * Width of this Geist weight over the fallback's, measured in Chromium on the landing's own text (every paragraph, list
-   * item and heading at 100 px, summed, so long prose counts more than short labels). Capsize derives it from the
-   * x-width average alone, which is 4.8% too wide for Geist 400 against Arial and 9.8% too wide for Geist 600 against
-   * Arial Bold (Capsize's Arial entry is the regular face, whose average is 8% narrower than the bold's). The vertical
-   * overrides are recomputed from it so the line box stays Geist's. Re-measure when the copy or the fonts change.
+   * Width of this face over the fallback's, when Capsize's x-width average is off for this copy. Measure it in
+   * Chromium on the landing's own text; the vertical overrides are recomputed from it so the line box stays the face's.
    */
   sizeAdjust?: number;
 }
 
 const arialBold: Metrics = { ...arial, fullName: "Arial Bold", postscriptName: "Arial-BoldMT" };
-const timesItalic: Metrics = { ...timesNewRoman, fullName: "Times New Roman Italic", postscriptName: "TimesNewRomanPS-ItalicMT" };
+const arialItalic: Metrics = { ...arial, fullName: "Arial Italic", postscriptName: "Arial-ItalicMT" };
 
+// The receipt redesign (design/v2/c, 2026-12-17): Schibsted Grotesk 700 for headings, Instrument Sans for the product,
+// its italic for what people say, DM Mono for the machine (times, ids, code).
 export const FONT_FILES: FontFile[] = [
-  { family: "Geist", weight: 400, style: "normal", pkg: "@fontsource/geist", file: "geist-latin-400-normal", fallback: arial, sizeAdjust: 1.022 },
-  { family: "Geist", weight: 600, style: "normal", pkg: "@fontsource/geist", file: "geist-latin-600-normal", fallback: arialBold, sizeAdjust: 0.999 },
-  { family: "Geist Mono", weight: 400, style: "normal", pkg: "@fontsource/geist-mono", file: "geist-mono-latin-400-normal", fallback: courierNew },
-  { family: "Instrument Serif", weight: 400, style: "italic", pkg: "@fontsource/instrument-serif", file: "instrument-serif-latin-400-italic", fallback: timesItalic },
+  { family: "Schibsted Grotesk", weight: 700, style: "normal", pkg: "@fontsource/schibsted-grotesk", file: "schibsted-grotesk-latin-700-normal", fallback: arialBold },
+  { family: "Instrument Sans", weight: 400, style: "normal", pkg: "@fontsource/instrument-sans", file: "instrument-sans-latin-400-normal", fallback: arial },
+  { family: "Instrument Sans", weight: 600, style: "normal", pkg: "@fontsource/instrument-sans", file: "instrument-sans-latin-600-normal", fallback: arialBold },
+  { family: "Instrument Sans", weight: 400, style: "italic", pkg: "@fontsource/instrument-sans", file: "instrument-sans-latin-400-italic", fallback: arialItalic },
+  { family: "DM Mono", weight: 400, style: "normal", pkg: "@fontsource/dm-mono", file: "dm-mono-latin-400-normal", fallback: courierNew },
 ];
 
-/** Geist 600 (the H1) and Geist 400 (the lead) are on the landing's first paint; mono and serif are not preloaded. */
-export const FIRST_PAINT_FONTS = ["geist-latin-600-normal", "geist-latin-400-normal"];
+/** Schibsted Grotesk 700 (the H1), Instrument Sans 400 (the lead) and 600 (buttons, labels) are on every first paint. */
+export const FIRST_PAINT_FONTS = ["schibsted-grotesk-latin-700-normal", "instrument-sans-latin-400-normal", "instrument-sans-latin-600-normal"];
 
 const LICENCES: [pkg: string, name: string][] = [
-  ["@fontsource/geist", "geist"], ["@fontsource/geist-mono", "geist-mono"], ["@fontsource/instrument-serif", "instrument-serif"],
+  ["@fontsource/schibsted-grotesk", "schibsted-grotesk"], ["@fontsource/instrument-sans", "instrument-sans"], ["@fontsource/dm-mono", "dm-mono"],
 ];
 
 /** The latin unicode-range the package publishes for its latin files. */
@@ -69,10 +68,10 @@ export async function buildFontsCss(): Promise<string> {
       `  font-family: "${f.family}";`,
       `  font-style: ${f.style};`,
       `  font-weight: ${f.weight};`,
-      // The preloaded faces are there by the first paint or not at all: a late swap moved the header (CLS 0.0002, the
-      // fallback matches Geist's average width, not each label's). The faces no page preloads would miss that window, so
-      // they keep swapping in, and their metric-adjusted fallbacks hold the line box.
-      `  font-display: ${FIRST_PAINT_FONTS.includes(f.file) ? "optional" : "swap"};`,
+      // Every face is there by the first paint or not at all. A late swap moves text: the metric-adjusted fallback matches
+      // a face's average width, not each label's, so a button or a chip changed width when the face arrived (CLS on a slow
+      // line). A page preloads the faces its first screen uses; a face that misses the window is used from the next page on.
+      "  font-display: optional;",
       `  src: url("../fonts/${f.file}.woff2") format("woff2");`,
       `  unicode-range: ${latinRange(f.pkg)};`,
       "}",
@@ -84,12 +83,13 @@ export async function buildFontsCss(): Promise<string> {
     const { fontFaces } = createFontStack([{ ...metrics, familyName: f.family }, f.fallback], {
       fontFaceProperties: { fontWeight: String(f.weight), fontStyle: f.style },
     });
-    // Controller ruling P2: Capsize names its faces "Geist Fallback: Arial"; tokens.css names "Geist Fallback".
+    // Controller ruling P2: Capsize names its faces "Instrument Sans Fallback: Arial"; tokens.css names "Instrument Sans Fallback".
     let renamed = fontFaces.trim().replace(/font-family: ['"]([^'"]+) Fallback: [^'"]+['"]/g, 'font-family: "$1 Fallback"');
-    if (f.family === "Geist") {
+    if (f.fallback === arial || f.fallback === arialBold || f.fallback === arialItalic) {
       // Arimo and Liberation Sans (Linux, ChromeOS) are metric-compatible with Arial: same widths, same overrides.
       // The Bold faces for 600: the plain names resolve to Regular, whose widths are narrower.
-      const linux = f.weight >= 600 ? "local('Liberation Sans Bold'), local('Arimo Bold')" : "local('Liberation Sans'), local('Arimo')";
+      const linux = f.weight >= 600 ? "local('Liberation Sans Bold'), local('Arimo Bold')"
+        : f.style === "italic" ? "local('Liberation Sans Italic'), local('Arimo Italic')" : "local('Liberation Sans'), local('Arimo')";
       renamed = renamed.replace(/src: ([^;]+);/, (_m, src: string) => `src: ${src}, ${linux};`);
     }
     if (f.sizeAdjust) {
