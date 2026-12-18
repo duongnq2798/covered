@@ -424,7 +424,13 @@ export function mergeTranscript(prev: string, next: string): string {
   const a = norm(prev), b = norm(next);
   if (!b) return prev;
   if (b.startsWith(a) || a.startsWith(b) || a.split(" ")[0] === b.split(" ")[0]) return next;
-  return prev + next;
+  // Google's partials are the whole utterance so far, and it revises words as it goes, the first one too ("Dạ là Lan" came
+  // back as "A lô, là Lan đây"; Scam Drill live calls 2026-12-18). Sharing most of the earlier words makes it the same
+  // utterance, revised: take the newer one. Appending it repeated the caller's words over and over.
+  const prevWords = a.split(" ").filter(Boolean);
+  const nextWords = new Set(b.split(" ").filter(Boolean));
+  if (prevWords.filter((w) => nextWords.has(w)).length * 2 >= prevWords.length) return next;
+  return `${prev.trimEnd()} ${next.trimStart()}`;
 }
 
 /**

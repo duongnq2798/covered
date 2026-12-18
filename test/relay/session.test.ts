@@ -435,6 +435,16 @@ describe("RelaySession", () => {
       return seen;
     }
 
+    it("takes Google's revised partial in place of the earlier one, even when its first word changed (Scam Drill live calls 2026-12-18)", async () => {
+      const seen = await partialSession([{ text: ["Ok."] }]);
+      for (const p of ["Dạ", "Dạ em", "Dạ em Lan đây", "A lô em Lan đây ạ", "A lô, em Lan đây ạ. Em bị sốt"]) {
+        socket.frame({ type: "prompt", voicePrompt: p, last: false });
+        await vi.advanceTimersByTimeAsync(300);
+      }
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(seen).toEqual(["A lô, em Lan đây ạ. Em bị sốt"]);
+    });
+
     it("takes the latest growing partial as the caller's turn once it stops changing", async () => {
       const seen = await partialSession([{ text: ["Ok."] }]);
       socket.frame({ type: "prompt", voicePrompt: "Em Lan", last: false });
