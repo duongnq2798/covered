@@ -75,9 +75,11 @@ describe("the VPS deploy (deploy/vps)", () => {
     expect(compose).toContain("mem_limit: 512m");
   });
 
-  it("Caddy forwards everything to the app, one proxy hop, as the server trusts", () => {
+  it("Caddy forwards everything to the app by its container name, one proxy hop, as the server trusts", () => {
+    // By container name, not the service name: another project on the same network also had a service named app (2026-12-17).
     const caddy = read("deploy/vps/Caddyfile");
-    expect(caddy).toContain("reverse_proxy app:8080");
+    expect(caddy).toContain("reverse_proxy covered-app:8080");
+    expect(read("deploy/vps/compose.yml")).toContain("container_name: covered-app");
   });
 });
 
