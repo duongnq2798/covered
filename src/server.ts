@@ -30,7 +30,8 @@ import { canApprove, canReadTranscripts, noStaffAuth, type StaffAuth } from "./w
 import { registerCampaignStream } from "./web/sse.js";
 import { registerTryRoutes } from "./web/try-routes.js";
 import type { JudgeLanes } from "./tryit/judge-lanes.js";
-import type { RunService } from "./tryit/runs.js";
+import type { CallInResult, RunService } from "./tryit/runs.js";
+import { CALL_IN_REFUSED, CALL_IN_ROLE, callInOn, codePromptTwiml, sayAndHangUpTwiml } from "./tryit/call-in.js";
 import type { RunsRepo } from "./tryit/runs-repo.js";
 import { phoneModeOn } from "./tryit/phone.js";
 import { registerWebApp } from "./web/static.js";
@@ -66,9 +67,15 @@ export interface WebDeps {
   /** True when the booked caregiver will get a call (a replacement follow-up is planned and live). */
   notifying?: (campaignId: string) => boolean;
   /** Role kits, per-role LLMs and usage metering for the relay engine factory. */
-  engine?: { calloutDeps?: CalloutToolDeps; kits?: RoleKits; llmFor?: (role: Role) => LlmAdapter; onUsage?: UsageSink };
-  /** Try it (text mode): when set, /api/try/runs is served. Needs `events`. */
-  tryit?: { runs: RunService; lanes: JudgeLanes; runsRepo: RunsRepo };
+  engine?: { calloutDeps?: CalloutToolDeps; kits?: RoleKits; llmFor?: (role: Role) => LlmAdapter; onUsage?: UsageSink; onCalloutSession?: Parameters<typeof makeEngineFactory>[0]["onCalloutSession"] };
+  /**
+   * Try it (text mode): when set, /api/try/runs is served. Needs `events`. `callIn` (phone mode on, 2026-12-18): an unknown
+   * caller to the agency number is asked for the access code and, with it, plays Lan in a run of their own.
+   */
+  tryit?: {
+    runs: RunService; lanes: JudgeLanes; runsRepo: RunsRepo;
+    callIn?: { start(i: { from: string | undefined; digits?: string; speech?: string }): Promise<CallInResult>; ended(sandboxId: string): void };
+  };
   /** Test hook: relay session timing overrides. */
   relayTiming?: Partial<SessionTiming>;
 }
@@ -134,10 +141,20 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const webRoot = deps.webRoot === undefined ? join(process.cwd(), "dist", "web") : deps.webRoot;
   if (webRoot !== null) registerWebApp(app, { root: webRoot, tryPhone: phoneModeOn(config) });
 
+  const callIn = deps.tryit?.callIn && callInOn(config) ? deps.tryit.callIn : null;
+  const codeUrl = (n: number) => `${config.baseUrl}/twiml/try/code?n=${n}`;
+  /** Prompts for the access code a caller gets: the first, then two more after a wrong or empty answer. */
+  const CODE_PROMPTS = 3;
+
   app.post("/twiml/inbound", async (req, reply) => {
     if (!twilioRequestOk(config, req)) return reply.code(403).send("invalid signature");
     const p = (req.body ?? {}) as Record<string, string>;
     const caller = isLookupablePhone(p.From) ? repo.findPersonByPhone(config.DEMO_SANDBOX_ID, p.From) : null;
+    // Try it by calling in: a caller the demo roster does not know is asked for the access code; nothing is stored yet.
+    if (!caller && callIn) {
+      req.log.info({ from: maskPhone(p.From) }, "inbound call: asking for the Try it access code");
+      return reply.type("text/xml").send(codePromptTwiml({ actionUrl: codeUrl(1), voice: voiceFor("callout", config), retry: false }));
+    }
     const existing = p.CallSid ? repo.findCallBySid(p.CallSid) : null;
     const callId = existing?.id ?? repo.createCall({
       sandboxId: config.DEMO_SANDBOX_ID, callSid: p.CallSid ?? null, role: "callout", direction: "inbound",
@@ -154,17 +171,51 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     return reply.type("text/xml").send(twiml);
   });
 
+  // The access code, by keypad (Digits) or voice (SpeechResult). Right: the caller's own run starts and the call connects to
+  // Covered as Lan. Wrong or empty: asked again, at most CODE_PROMPTS times. Any other refusal is said, then the call ends.
+  app.post("/twiml/try/code", async (req, reply) => {
+    if (!twilioRequestOk(config, req)) return reply.code(403).send("invalid signature");
+    const voice = voiceFor("callout", config);
+    if (!callIn) return reply.type("text/xml").send(sayAndHangUpTwiml(CALL_IN_REFUSED.phone_off, voice));
+    const p = (req.body ?? {}) as Record<string, string>;
+    const n = Math.min(CODE_PROMPTS, Math.max(1, Number.parseInt(String((req.query as Record<string, unknown>).n ?? "1"), 10) || 1));
+    const r = await callIn.start({ from: p.From, digits: p.Digits, speech: p.SpeechResult });
+    req.log.info({ from: maskPhone(p.From), prompt: n, result: r.ok ? "started" : r.reason }, "Try it call-in"); // never the code
+    if (!r.ok) {
+      if ((r.reason === "bad_code" || r.reason === "no_code") && n < CODE_PROMPTS) {
+        return reply.type("text/xml").send(codePromptTwiml({ actionUrl: codeUrl(n + 1), voice, retry: r.reason === "bad_code" }));
+      }
+      return reply.type("text/xml").send(sayAndHangUpTwiml(CALL_IN_REFUSED[r.reason], voice));
+    }
+    const lan = repo.getPerson(r.callerId);
+    // The judge's number is stored nowhere: the calls row names Lan, the person the judge plays.
+    const callId = repo.createCall({
+      sandboxId: r.sandboxId, callSid: p.CallSid ?? null, role: "callout", direction: "inbound", personId: r.callerId, from: null, to: null, now: new Date(),
+    });
+    return reply.type("text/xml").send(buildRelayTwiml({
+      wsUrl: config.wsUrl,
+      actionUrl: `${config.baseUrl}/relay/ended?callId=${encodeURIComponent(callId)}`,
+      preamble: CALL_IN_ROLE,
+      // The same greeting and voice the call-out engine takes for this caller (callout-engine.ts), so the two match.
+      greeting: calloutGreeting(config.AGENCY_NAME, lan, callLang(lan?.preferredLanguage)),
+      parameters: { callId, role: "callout" },
+      voice: voiceFor("callout", config, callLang(lan?.preferredLanguage)),
+    }));
+  });
+
   /**
    * Ends a call row and, for an inbound call-out, meters it. The action callback and the socket close arrive in either order
    * (Twilio does not order them); endCall is idempotent (first reason wins), so only the path that ends the call meters it, once.
    */
   const endCallMetered = (callId: string, reason: string): void => {
-    if (!repo.endCall(callId, reason, new Date()) || !deps.spend) return;
+    if (!repo.endCall(callId, reason, new Date())) return;
     const call = repo.getCall(callId);
     const startedAt = repo.callStartedAt(callId);
-    if (call?.role === "callout" && call.direction === "inbound" && startedAt) {
+    if (deps.spend && call?.role === "callout" && call.direction === "inbound" && startedAt) {
       deps.spend.recordCall({ sandboxId: call.sandboxId, campaignId: null, durationSec: (Date.now() - startedAt.getTime()) / 1000, answered: false });
     }
+    // A call-in judge hung up: a run with no call-out yet is over (its own check; any other call is ignored there).
+    if (call?.role === "callout" && call.direction === "inbound" && call.sandboxId !== config.DEMO_SANDBOX_ID) deps.tryit?.callIn?.ended(call.sandboxId);
   };
 
   app.post("/relay/ended", async (req, reply) => {

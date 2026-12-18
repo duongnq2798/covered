@@ -25,6 +25,21 @@ export const PHONE_STATES = {
 } as const;
 /** Minh's call failed before it ever connected (the carrier refused it, or the line was at its call limit). */
 export const PHONE_NOT_THROUGH = "The call didn't go through";
+/** Why, when Twilio said so: error 21216, this account (registered outside the US) may not call +1 numbers. */
+export const PHONE_US_BLOCKED = "Twilio refused this call (error 21216): Covered's Twilio account can't call +1 numbers. You can call Covered instead.";
+export const PHONE_US_BLOCKED_ACTION = "Call Covered instead";
+
+/** Call-in mode (2026-12-18): the judge calls the agency number and plays Lan, the caregiver who calls in sick. */
+export const CHOICE_CALL_IN = "Call Covered";
+export const CALL_IN_LEAD = "You're Lan, a caregiver, and you're sick today. Call Covered and tell it you can't make your shift.";
+export const CALL_IN_STEPS_LABEL = "What happens on the call";
+export const CALL_IN_STEPS = [
+  "Covered answers and asks for the access code. Enter it on your keypad and press #, or say it.",
+  "You're Lan. Tell Covered you're sick and can't make your shift, and say yes when it checks which one.",
+  "Covered calls Minh, Rosa and Grace at once. They are played by AI, so no other phone rings.",
+  "Stay on the line: Covered tells you who's covering, then hangs up.",
+] as const;
+export const CALL_IN_FINE_PRINT = "Call-in mode: you call Covered. It never calls you back and sends no texts. The access code comes from the team. Covered keeps your number only as a one-way hash, for the daily limits, and the call's words for 7 days.";
 
 /** The same words the server sends (src/web/try-routes.ts tryRefusalMessage); the server's own message wins when it sends one. */
 export const REFUSAL_COPY: Record<TryRefusalReason, string> = {

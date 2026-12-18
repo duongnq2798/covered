@@ -2,23 +2,26 @@ import { SANDBOX_TABLE_DELETES } from "../../db/seed.js";
 import { inTransaction, type Db } from "../domain/db.js";
 
 export type RunEndReason = "finished" | "time_limit" | "spend_cap" | "dropped";
-export type RunMode = "text" | "phone";
+/** call_in: the judge called the agency number as Lan (2026-12-18); the run has no web link and no write key in use. */
+export type RunMode = "text" | "phone" | "call_in";
 export interface RunRow {
   id: string; sandboxId: string; campaignId: string; writeKeyHash: string; ipHash: string;
   createdAt: string; expiresAt: string; mode: RunMode; phoneHash: string | null; endedAt: string | null; endReason: RunEndReason | null;
+  /** The carrier refused to place this phone run's call: its error code (e.g. twilio_21216). */
+  dialError: string | null;
 }
 
-interface Raw { id: string; sandbox_id: string; campaign_id: string; write_key_hash: string; ip_hash: string; created_at: string; expires_at: string; mode: RunMode; phone_hash: string | null; ended_at: string | null; end_reason: RunEndReason | null }
+interface Raw { id: string; sandbox_id: string; campaign_id: string; write_key_hash: string; ip_hash: string; created_at: string; expires_at: string; mode: RunMode; phone_hash: string | null; ended_at: string | null; end_reason: RunEndReason | null; dial_error?: string | null }
 const toRow = (r: Raw): RunRow => ({
   id: r.id, sandboxId: r.sandbox_id, campaignId: r.campaign_id, writeKeyHash: r.write_key_hash, ipHash: r.ip_hash,
-  createdAt: r.created_at, expiresAt: r.expires_at, mode: r.mode, phoneHash: r.phone_hash, endedAt: r.ended_at, endReason: r.end_reason,
+  createdAt: r.created_at, expiresAt: r.expires_at, mode: r.mode, phoneHash: r.phone_hash, endedAt: r.ended_at, endReason: r.end_reason, dialError: r.dial_error ?? null,
 });
 
 /** The `runs` table (Try it). One row per judge run; its sandbox holds everything else. */
 export class RunsRepo {
   constructor(private readonly db: Db) {}
 
-  insert(r: Omit<RunRow, "endedAt" | "endReason" | "mode" | "phoneHash"> & { mode?: RunMode; phoneHash?: string | null }): void {
+  insert(r: Omit<RunRow, "endedAt" | "endReason" | "mode" | "phoneHash" | "dialError"> & { mode?: RunMode; phoneHash?: string | null }): void {
     this.db.prepare(`INSERT INTO runs (id, sandbox_id, campaign_id, write_key_hash, ip_hash, created_at, expires_at, mode, phone_hash)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(r.id, r.sandboxId, r.campaignId, r.writeKeyHash, r.ipHash, r.createdAt, r.expiresAt, r.mode ?? "text", r.phoneHash ?? null);
   }
@@ -51,17 +54,35 @@ export class RunsRepo {
     return (this.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE ip_hash = ? AND created_at >= ?").get(ipHash, since.toISOString()) as { n: number }).n;
   }
 
+  /** Phone runs (Covered called the number, or the number called in) for this number hash since `since`. */
   countPhoneSince(phoneHash: string, since: Date): number {
-    return (this.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE mode = 'phone' AND phone_hash = ? AND created_at >= ?").get(phoneHash, since.toISOString()) as { n: number }).n;
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE mode IN ('phone','call_in') AND phone_hash = ? AND created_at >= ?").get(phoneHash, since.toISOString()) as { n: number }).n;
   }
 
-  /** A phone run to this number hash that has not ended yet. */
+  /** A phone or call-in run on this number hash that has not ended yet. */
   hasLivePhone(phoneHash: string): boolean {
-    return this.db.prepare("SELECT 1 FROM runs WHERE mode = 'phone' AND phone_hash = ? AND ended_at IS NULL LIMIT 1").get(phoneHash) !== undefined;
+    return this.db.prepare("SELECT 1 FROM runs WHERE mode IN ('phone','call_in') AND phone_hash = ? AND ended_at IS NULL LIMIT 1").get(phoneHash) !== undefined;
   }
 
+  /** Phone and call-in runs since `since`, across everyone (TRY_PHONE_CALLS_PER_DAY). */
   countPhoneRunsSince(since: Date): number {
-    return (this.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE mode = 'phone' AND created_at >= ?").get(since.toISOString()) as { n: number }).n;
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE mode IN ('phone','call_in') AND created_at >= ?").get(since.toISOString()) as { n: number }).n;
+  }
+
+  /** A call-in run's campaign, known once the judge has reported the call-out (empty until then). Only a run without one. */
+  bindCampaign(id: string, campaignId: string): boolean {
+    return Number(this.db.prepare("UPDATE runs SET campaign_id = ? WHERE id = ? AND campaign_id = ''").run(campaignId, id).changes) === 1;
+  }
+
+  /** The carrier refused a phone run's call: kept on the run (the code only), so its page can say why. */
+  noteDialError(attemptId: string, error: string): void {
+    this.db.prepare("UPDATE runs SET dial_error = ? WHERE mode = 'phone' AND campaign_id = (SELECT campaign_id FROM attempts WHERE id = ?)").run(error, attemptId);
+  }
+
+  /** Everything a judge sandbox has spent (Twilio and Claude, every day): a call-in run's spend before and after its campaign. */
+  sandboxSpend(sandboxId: string): number {
+    const r = this.db.prepare("SELECT COALESCE(SUM(twilio_est + llm_est), 0) AS usd FROM spend WHERE sandbox_id = ?").get(sandboxId) as { usd: number };
+    return Number(r.usd);
   }
 
   recordCodeRefusal(ipHash: string, at: Date): void {

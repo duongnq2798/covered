@@ -66,7 +66,7 @@ const FAQ: readonly { q: string; a: ReactNode }[] = [
   { q: "Can it book someone my rules exclude?", a: "No. The server checks every rule before anyone is called or booked, and the AI can't skip one. A yes is a tool call the server can refuse." },
   { q: "Which languages can a call be in?", a: "English and Vietnamese, in each caregiver's saved language. Google handles Vietnamese speech and Deepgram handles English." },
   { q: "Does the family hear why a caregiver is off?", a: "No. The family hears who is coming and when, never why." },
-  { q: "What happens to my number on Try it?", a: "Phone mode needs a private access code. Covered calls the number you give once, now; it is used for that call only and erased when the run ends." },
+  { q: "What happens to my number on Try it?", a: "Phone mode needs a private access code, and you call Covered. Your number is never stored, only a keyed hash of it for the daily limits, deleted with the run. Covered never calls you back." },
   { q: "Can I read the code?", a: <>Yes. It is open source under the MIT license, <a href={REPO_URL}>on GitHub</a>.</> },
 ];
 
@@ -74,8 +74,8 @@ const FAQ: readonly { q: string; a: ReactNode }[] = [
 const TRY_TERMS = [
   { k: "Runs", v: "3 a day for each address; 5 minutes and 20 messages each" },
   { k: "Spend", v: "Stops at $0.75 of Claude usage a run" },
-  { k: "Phone mode", v: "A private access code and your own phone" },
-  { k: "Your number", v: "Used for that one call, erased when the run ends" },
+  { k: "Phone mode", v: "Call Covered from your own phone, with a private access code" },
+  { k: "Your number", v: "Kept only as a keyed hash for the daily limits" },
 ] as const;
 
 /**

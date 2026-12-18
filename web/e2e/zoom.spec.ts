@@ -51,3 +51,33 @@ for (const size of [16, 20, 24, 32] as const) {
     expect(problems).toEqual([]);
   });
 }
+
+// Call-in (2026-12-18): the number to call and its steps at 200 % text (a 32px root), on the narrowest phones. The options
+// answer is stubbed with a fictional 555 number (the e2e server has phone mode off).
+test("at a 32px root font size, the call-in card never scrolls sideways or clips at 320 and 390 px", async ({ baseURL }) => {
+  test.setTimeout(90_000);
+  const profile = mkdtempSync(join(tmpdir(), "covered-zoom-"));
+  mkdirSync(join(profile, "Default"), { recursive: true });
+  writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ webkit: { webprefs: { default_font_size: 32, default_fixed_font_size: 26, minimum_font_size: 0 } } }));
+  const context = await chromium.launchPersistentContext(profile, { channel: "chromium", viewport: { width: 390, height: 900 }, baseURL });
+  const problems: string[] = [];
+  try {
+    await context.route("**/api/try/options", (route) => route.fulfill({ json: { phone: null, callIn: { number: "+12015550123", display: "+1 (201) 555-0123" } } }));
+    const page = context.pages()[0] ?? (await context.newPage());
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/try");
+      await page.getByRole("radio", { name: "Call Covered" }).check();
+      await expect(page.getByRole("link", { name: "+1 (201) 555-0123" })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => ({ root: getComputedStyle(document.documentElement).fontSize, page: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      expect(m.root).toBe("32px");
+      if (m.page > m.client) problems.push(`/try call-in@${width}: page scrolls sideways (${m.page} > ${m.client})`);
+      problems.push(...(await clippedContent(page)).map((c) => `/try call-in@${width}: ${c}`));
+    }
+  } finally {
+    await context.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+  expect(problems).toEqual([]);
+});

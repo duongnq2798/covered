@@ -25,6 +25,8 @@ import { RoutingDialer } from "../telephony/routing-dialer.js";
 import { TwilioDialer, twilioRest, type TwilioRest } from "../telephony/twilio-dialer.js";
 import type { JudgeLanes } from "../tryit/judge-lanes.js";
 import { createTryitWiring } from "../tryit/wiring.js";
+import { CALL_IN_LIMIT, CallInDesk } from "../tryit/call-in.js";
+import type { CalloutToolDeps } from "../tools/callout.js";
 import { RunService } from "../tryit/runs.js";
 import { RunsRepo } from "../tryit/runs-repo.js";
 import { toApproveResult } from "../web/approve.js";
@@ -94,6 +96,20 @@ export async function buildLive(config: Config, o: LiveOptions = {}): Promise<Li
   };
 
   let coordinator: CampaignCoordinator;
+  /**
+   * A call-in judge reported the call-out: the campaign becomes the run's (so the run ends when it settles), the caller is
+   * asked to stay on the line, and from then on hears what the coordinator tells the caller. Any other caller: unchanged.
+   */
+  const callInAware = (base: CalloutToolDeps): CalloutToolDeps => ({
+    ...base,
+    startCampaign: async (campaignId, ctx) => {
+      if (!wiring.isCallIn(ctx.sandboxId)) return base.startCampaign!(campaignId, ctx);
+      runsRef.current?.bindCampaign(ctx.sandboxId, campaignId);
+      const r = await base.startCampaign!(campaignId, ctx);
+      desk.follow(ctx.sandboxId, campaignId); // after start: what start already decided is in the tool's own words
+      return { ...r, stayOnLine: true };
+    },
+  });
   let dispatcher: FollowupDispatcher | null = null;
   let dialer: Dialer;
   let extra: Partial<ServerDeps>;
@@ -103,7 +119,13 @@ export async function buildLive(config: Config, o: LiveOptions = {}): Promise<Li
   const now = () => clock.now();
   const wiring = createTryitWiring({ db, repo, config, clock, log, onError, coordinator: () => coordinator });
   const { isJudge, judgePlayedByAi, judgeFake, judgeAnswered, playLane, laneEnded: tryitLaneEnded } = wiring;
-  const routed = (other: Dialer) => new RoutingDialer({ judge: judgeFake, other, isJudge, isPhoneLeg: wiring.isPhoneLeg, sandboxOf: wiring.attemptSandbox });
+  const routed = (other: Dialer) => new RoutingDialer({
+    judge: judgeFake, other, isJudge, isPhoneLeg: wiring.isPhoneLeg, sandboxOf: wiring.attemptSandbox,
+    // The carrier refused a phone run's call (Twilio 21216: this account may not call +1): the run's page says so.
+    onPhoneLegRefused: (attemptId, error) => runsRepo.noteDialError(attemptId, error),
+  });
+  // Try it by calling in (2026-12-18): what the coordinator tells the caller is said on the judge's own call.
+  const desk = new CallInDesk({ events, board: (id) => coordinator.board(id), onError });
 
   let td: TwilioDialer | null = null;
   if (config.telephony === "twilio") {
@@ -155,7 +177,10 @@ export async function buildLive(config: Config, o: LiveOptions = {}): Promise<Li
         followupFarewell: (id) => fd.schedulerFarewell(id),
         judgeRunLive: wiring.judgeRunLive,
       },
-      engine: { calloutDeps: calloutDepsFor(c), kits, llmFor, onUsage },
+      engine: {
+        calloutDeps: callInAware(calloutDepsFor(c)), kits, llmFor, onUsage,
+        onCalloutSession: ({ call, engine, control }) => (wiring.isCallIn(call.sandboxId) ? desk.attach(call.sandboxId, engine, control) : undefined),
+      },
       notifying: (id) => fd.hasReplacement(id),
     };
   } else {
@@ -175,13 +200,16 @@ export async function buildLive(config: Config, o: LiveOptions = {}): Promise<Li
 
   // ── The judge's session: the same candidate session a phone call gets, over a text socket (spec 2026-12-12 §3.2).
   const lanes = wiring.buildLanes({ llm, llmFor, onUsage });
-  const runs = new RunService({ db, repo, runs: runsRepo, coordinator, events, clock, spend, lanes, config, onError });
+  const runs = new RunService({
+    db, repo, runs: runsRepo, coordinator, events, clock, spend, lanes, config, onError,
+    onCallInEnd: (sandboxId, reason) => { if (reason === "time_limit" || reason === "spend_cap") desk.close(sandboxId, CALL_IN_LIMIT[reason]); },
+  });
   runsRef.current = runs;
 
   const app = await buildServer({
     config, repo, llm, log, events, now: () => clock.now(), spend, relayTiming: o.relayTiming,
     approve: async (campaignId) => toApproveResult(await coordinator.approve({ campaignId })),
-    tryit: { runs, lanes, runsRepo },
+    tryit: { runs, lanes, runsRepo, callIn: { start: (i) => runs.callIn(i), ended: (sandboxId) => runs.callInEnded(sandboxId) } },
     ...extra, ...o.serverDeps,
   });
   await recoverCampaigns({ db, coordinator, onError });

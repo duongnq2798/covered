@@ -121,3 +121,16 @@ describe("RoutingDialer: a phone run", () => {
     expect(other.hungUp).toEqual(["a_minh"]);
   });
 });
+
+describe("RoutingDialer: a phone leg the carrier refuses", () => {
+  it("reports the error of a judge sandbox's phone leg (e.g. Twilio 21216), and nothing for other legs", async () => {
+    const refused = vi.fn();
+    const judge = { setHandlers: vi.fn(), dial: vi.fn(async () => ({ ok: false as const, error: "cap" })), hangup: vi.fn(async () => {}) };
+    const other = { setHandlers: vi.fn(), dial: vi.fn(async () => ({ ok: false as const, error: "twilio_21216" })), hangup: vi.fn(async () => {}) };
+    const r = new RoutingDialer({ judge, other, isJudge: (sb) => sb.startsWith("run_"), isPhoneLeg: (a) => a === "a_minh", onPhoneLegRefused: refused });
+    expect(await r.dial(req("a_minh", "run_x"))).toEqual({ ok: false, error: "twilio_21216" });
+    await r.dial(req("a_rosa", "run_x")); // the judge's fake phone at its cap: not the carrier
+    await r.dial(req("a_demo", "demo")); // a demo leg: not a judge's run
+    expect(refused.mock.calls).toEqual([["a_minh", "twilio_21216"]]);
+  });
+});

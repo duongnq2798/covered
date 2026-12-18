@@ -73,12 +73,21 @@ export type TryEndReason = "finished" | "time_limit" | "spend_cap" | "dropped";
 export interface TryErrorBody { error: string; message: string }
 export interface TryRunCreated { runId: string; writeKey: string }
 export type TryMode = "text" | "phone";
-export interface TryRunStatus { mode: TryMode; endedAt: string | null; endReason: TryEndReason | null; messagesLeft: number; maxMinutes: number }
+/**
+ * Why a phone run's call was never placed, when the carrier said so: `us_calls_blocked` is Twilio error 21216 (this account,
+ * registered outside the US, may not call +1 numbers). Absent or null otherwise.
+ */
+export type TryCallError = "us_calls_blocked";
+export interface TryRunStatus { mode: TryMode; endedAt: string | null; endReason: TryEndReason | null; messagesLeft: number; maxMinutes: number; callError?: TryCallError | null }
 export type TryRefusalReason =
   | "phone_off" | "code_tries" | "bad_code" | "consent" | "bad_number" | "country"
   | "daily_budget" | "ip_limit" | "number_limit" | "phone_daily_limit" | "busy";
-/** GET /api/try/options: phone is null when phone mode is off; the access code is never in it. */
-export interface TryOptions { phone: { countries: string[] } | null }
+/**
+ * GET /api/try/options; the access code is never in it. `phone`: Covered calls the judge, in these countries (never +1:
+ * the account cannot call there), or null. `callIn`: the judge calls Covered at this number (E.164, and as people write it),
+ * or null. Both are null when phone mode is off.
+ */
+export interface TryOptions { phone: { countries: string[] } | null; callIn?: { number: string; display: string } | null }
 /** The phone part of POST /api/try/runs. */
 export interface TryPhoneStart { accessCode: string; number: string; country: string; consent: boolean }
 export interface TryRefusalBody { error: TryRefusalReason; message: string }

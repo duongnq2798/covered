@@ -102,7 +102,7 @@ const DOCS_SECTIONS: readonly DocSection[] = [
             <Limit name="TRY_RUN_MAX_MINUTES" value="5 minutes">How long a Try it run can last.</Limit>
             <Limit name="TRY_MESSAGES_PER_RUN" value="20">Messages a visitor may type in one run.</Limit>
             <Limit name="TRY_RUN_LLM_CAP_USD" value="$0.75">Claude spend after which a run stops taking messages.</Limit>
-            <Limit name="TRY_PHONE_CALLS_PER_DAY" value="10">Phone-mode calls per day, across everyone.</Limit>
+            <Limit name="TRY_PHONE_CALLS_PER_DAY" value="10">Phone-mode runs per day, across everyone, calls in included.</Limit>
           </tbody>
         </table>
         <p>Calls to the family, the caller and the scheduler count toward the estimate but are never blocked by it. The <a href="/status">Status</a> page shows the day's estimated spend against the ceiling.</p>
@@ -114,12 +114,13 @@ const DOCS_SECTIONS: readonly DocSection[] = [
     title: "Try it",
     body: (
       <>
-        <p>Try it runs the same agent, the same tools and the same booking as a phone call. You play Minh, one of the three caregivers Covered calls. No sign-up.</p>
+        <p>Try it runs the same agent, the same tools and the same booking as a phone call. No sign-up.</p>
         <ul>
-          <li><strong>Text mode</strong> works for anyone: you type Minh's answers, and every page of the run says no phone rings.</li>
-          <li><strong>Phone mode</strong> calls your own phone once, as Minh. It needs an access code the team gives out, a number in the US or Canada, and a tick saying the phone is yours. The other two caregivers stay simulated, and the run says so.</li>
+          <li><strong>Text mode</strong> works for anyone: you play Minh, one of the three caregivers Covered calls, and type his answers. Every page of the run says no phone rings. At the end you get a receipt you can share: the steps in order, what was said, and the reply times measured in your run.</li>
+          <li><strong>Phone mode</strong>: you call Covered's number from your own phone and play Lan, the caregiver who calls in sick. Covered asks for the access code the team gives out (on the keypad, then #, or said aloud). Then it calls Minh, Rosa and Grace, all played by AI so no other phone rings, books the first yes and tells you on the same call who is covering. It never calls you back.</li>
+          <li>Covered can also call your phone once, as Minh, but not on a US or Canadian number: its Twilio account was registered outside the US, and Twilio refuses its calls to +1 numbers (error 21216). Calls to it are fine.</li>
         </ul>
-        <p>At the end you get a receipt you can share: the steps in order, what was said, and the reply times measured in your run. See <a href="/privacy">Privacy</a> for what a run keeps.</p>
+        <p>See <a href="/privacy">Privacy</a> for what a run keeps.</p>
       </>
     ),
   },

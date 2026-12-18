@@ -47,10 +47,32 @@ test("with phone mode on, the card offers Call my phone and its form is axe-clea
   expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
+// Call-in (2026-12-18): the judge calls Covered. The options answer is stubbed (the e2e server has phone mode off) with a
+// fictional 555 number; nothing is dialed, and the page has nothing to start.
+for (const width of [390, 768, 1440]) {
+  test(`with call-in on, the card shows the number to call and the steps, fits and is axe-clean at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.route("**/api/try/options", (route) => route.fulfill({ json: { phone: null, callIn: { number: "+12015550123", display: "+1 (201) 555-0123" } } }));
+    await page.goto("/try");
+    await page.getByRole("radio", { name: "Call Covered" }).check();
+    const link = page.getByRole("link", { name: "+1 (201) 555-0123" });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", "tel:+12015550123");
+    await expect(page.getByRole("list", { name: "What happens on the call" }).getByRole("listitem")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: "Start" })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Call my phone" })).toHaveCount(0);
+    // Nothing scrolls sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
+  });
+}
+
 test("with phone mode off (the server's own answer), the card shows Start and no 'Call my phone' choice", async ({ page }) => {
   const options = page.waitForResponse((r) => r.url().endsWith("/api/try/options"));
   await page.goto("/try");
   await options;
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Call my phone" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Call Covered" })).toHaveCount(0);
 });

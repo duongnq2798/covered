@@ -85,7 +85,7 @@ describe("/api/try/runs", () => {
   it("status says how the run ended, how many messages are left and how long a run may last", async () => {
     const { app, clock } = await server({ TRY_RUN_MAX_MINUTES: 1, TRY_MESSAGES_PER_RUN: 20 });
     const { body } = await start(app);
-    expect((await app.inject({ url: `/api/try/runs/${body.runId}/status` })).json()).toEqual({ mode: "text", endedAt: null, endReason: null, messagesLeft: 20, maxMinutes: 1 });
+    expect((await app.inject({ url: `/api/try/runs/${body.runId}/status` })).json()).toEqual({ mode: "text", endedAt: null, endReason: null, messagesLeft: 20, maxMinutes: 1, callError: null });
     // Minh's phone rings until the judge answers by hand; once answered the lane stays up until the time limit.
     await clock.advance(1000);
     await app.inject({ method: "POST", url: `/api/try/runs/${body.runId}/answer`, headers: { "x-try-key": body.writeKey } });
@@ -140,13 +140,14 @@ const startPhone = (app: Live["app"], phone: Record<string, unknown>, ip = "1.2.
 const good = { accessCode: CODE, number: JUDGE, country: "US", consent: true };
 
 describe("/api/try phone mode", () => {
-  it("options: phone null in fake mode; countries when on; the code is never in the answer", async () => {
+  it("options: both null in fake mode; when on, the number to call and no +1 country to be called in; never the code", async () => {
     const { app } = await server();
-    expect((await app.inject("/api/try/options")).json()).toEqual({ phone: null });
+    expect((await app.inject("/api/try/options")).json()).toEqual({ phone: null, callIn: null });
     await live.stop();
     const on = await phoneServer();
     const body = (await on.app.inject("/api/try/options")).body;
-    expect(JSON.parse(body)).toEqual({ phone: { countries: ["US", "CA"] } });
+    // Twilio refuses this account's calls to +1 (error 21216): US and CA are not offered for "Call my phone".
+    expect(JSON.parse(body)).toEqual({ phone: null, callIn: { number: "+15550001111", display: expect.any(String) } });
     expect(body).not.toContain(CODE);
   });
 

@@ -55,7 +55,17 @@ Open **[Take the call yourself](https://77-216-230-5.sslip.io/try)** and press S
 4. Say yes and the real booking runs: the Board snaps to "Covered", and only then does Covered tell you the client's address. Say no and watch Covered move on and escalate to the scheduler.
 5. You get a receipt: the steps in order, the conversation, and the reply times measured in your run.
 
-**Phone mode** calls your own phone once, as Minh. It needs an access code the team gives out, a number in the US or Canada, and a tick saying the phone is yours. Your number is masked on every page and erased when the run ends. Covered leaves no voicemail.
+**Phone mode: call Covered.** On the Try page choose **Call Covered**: it shows the number to call (Covered's own Twilio number, read from `TWILIO_PHONE_NUMBER`).
+
+1. Call that number from your phone. Covered answers, says it is an AI, and asks for the access code the team gives out.
+2. Enter the code on your keypad and press #, or say it. You get three tries.
+3. You are **Lan**, a caregiver, and you are sick. Tell Covered you can't make your shift, and say yes when it checks which one.
+4. Covered calls Minh, Rosa and Grace at once. All three are played by AI on a simulated phone, so no other phone rings: Rosa says no, Grace's voicemail picks up, Minh says yes and is booked through the real booking.
+5. Stay on the line: Covered tells you who is covering, then hangs up. It never calls you back and sends no texts.
+
+Covered never stores your number, only a keyed hash of it for the limits: 2 runs per number a day and one at a time, 10 phone runs a day in all, 5 wrong codes per number a day, and the same 5-minute and spend limits as any run. A call-in run has no Board link or receipt: what happened is what you hear on the call.
+
+Why you call Covered and not the reverse: the Twilio account behind this demo was registered outside the US, and Twilio refuses its calls to +1 numbers (error 21216). Calls *to* it work. Covered can still call your phone, as Minh, in a country outside +1 that `TRY_PHONE_COUNTRIES` allows; the Try page offers **Call my phone** only then.
 
 To keep the bill bounded: 3 runs per address a day, 5 minutes and 20 messages per run, and a run stops taking messages after $0.75 of Claude usage. The pages alone (no Try it) are also at https://covered-gules.vercel.app.
 
@@ -177,7 +187,7 @@ Real outbound calls happen only when `TELEPHONY=twilio` is set. The server refus
 2. In `.env`, fill in Twilio, Anthropic and `PUBLIC_BASE_URL`.
 3. `npm install && npm run seed && npm run dev`
 4. `ngrok http --url=<your-domain> 8080`
-5. Point your Twilio number's voice webhook to `https://<your-domain>/twiml/inbound` (POST), and call it.
+5. Point your Twilio number's voice webhook to `https://<your-domain>/twiml/inbound` (POST), and call it. With `TRY_PHONE_ACCESS_CODE` set, a caller not on the demo roster is asked for that code and plays Lan in a Try it run of their own (the same webhook; the code's answer posts to `/twiml/try/code`).
 
 Run the offline proof before any real outbound call: `npx vitest run test/integration/fake-twilio.test.ts` and `npm run eval`. Production runs with Docker Compose and Caddy: see [`deploy/vps/`](deploy/vps).
 
@@ -194,11 +204,11 @@ Run the offline proof before any real outbound call: `npx vitest run test/integr
 | `TRY_RUN_MAX_MINUTES` | 5 | Minutes before a Try it run ends on its own |
 | `TRY_MESSAGES_PER_RUN` | 20 | Messages a visitor may type in one run |
 | `TRY_RUN_LLM_CAP_USD` | 0.75 | Claude spend after which a run stops taking messages; a phone run ends there, its live call's cost included |
-| `TRY_PHONE_ACCESS_CODE` | unset | Phone mode's access code, at least 12 characters. Phone mode is on only when this is set and `TELEPHONY=twilio` |
-| `TRY_PHONE_COUNTRIES` | US,CA | Countries phone mode may call; keep it the same as Twilio's Geo Permissions |
-| `TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY` | 5 | Wrong access codes one address may try per day |
-| `TRY_PHONE_CALLS_PER_NUMBER_PER_DAY` | 2 | Phone runs one number may get per day, and never two at once |
-| `TRY_PHONE_CALLS_PER_DAY` | 10 | Phone runs per day, across everyone |
+| `TRY_PHONE_ACCESS_CODE` | unset | Phone mode's access code, at least 12 characters. Phone mode (calling in, and Call my phone) is on only when this is set and `TELEPHONY=twilio`. On a call it is entered on the keypad (letters on their phone keys, then #) or said; a code of digits only is the easiest to give |
+| `TRY_PHONE_COUNTRIES` | US,CA | Countries Call my phone may call; keep it the same as Twilio's Geo Permissions. +1 countries are never offered on the Try page (Twilio error 21216 on this account) |
+| `TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY` | 5 | Wrong access codes one address, or one calling number, may try per day |
+| `TRY_PHONE_CALLS_PER_NUMBER_PER_DAY` | 2 | Phone runs one number may make or get per day, and never two at once |
+| `TRY_PHONE_CALLS_PER_DAY` | 10 | Phone runs per day, across everyone, calls in included |
 
 Follow-up calls (family, callback, scheduler) are counted against the estimate but never blocked by it. The estimates use the prices in `.env.example`, with their sources.
 
@@ -245,7 +255,7 @@ The [Twilio Voice AI Hackathon](https://www.twilio.com/), Track 1: The Voice AI 
 
 ## Privacy
 
-No analytics, no trackers, no call recording. A Try it run deletes itself after 7 days; a phone-mode number is erased when its run ends. The full account, read from the code, is on the [Privacy page](https://77-216-230-5.sslip.io/privacy); the [Terms](https://77-216-230-5.sslip.io/terms) say what this demo is and isn't for.
+No analytics, no trackers, no call recording. A Try it run deletes itself after 7 days; a caller's number is kept only as a keyed hash, and a number Covered called is erased when its run ends. The full account, read from the code, is on the [Privacy page](https://77-216-230-5.sslip.io/privacy); the [Terms](https://77-216-230-5.sslip.io/terms) say what this demo is and isn't for.
 
 ## License
 

@@ -555,6 +555,25 @@ describe("/try/:runId: a phone-mode run", () => {
     expect(await screen.findByText("The call dropped")).toBeTruthy();
   });
 
+  it("a call Twilio refused with 21216 says why, honestly, and offers calling Covered instead", async () => {
+    fetchImpl.mockImplementation(async (url: string) => phoneStatus({ callError: "us_calls_blocked" })(url));
+    await page();
+    const r = ringing as unknown as BoardState;
+    emit({ ...r, lanes: r.lanes.map((l) => (l.firstName === "Minh" ? { ...l, state: "failed", answeredAt: null, endedAt: "2026-12-12T10:00:02.000Z" } : l)) });
+    expect(await screen.findByText("The call didn't go through")).toBeTruthy();
+    expect(screen.getByText("Twilio refused this call (error 21216): Covered's Twilio account can't call +1 numbers. You can call Covered instead.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Call Covered instead" }).getAttribute("href")).toBe("/try");
+  });
+
+  it("a call that failed for another reason gives no such explanation", async () => {
+    fetchImpl.mockImplementation(async (url: string) => phoneStatus()(url));
+    await page();
+    const r = ringing as unknown as BoardState;
+    emit({ ...r, lanes: r.lanes.map((l) => (l.firstName === "Minh" ? { ...l, state: "failed", answeredAt: null, endedAt: "2026-12-12T10:00:02.000Z" } : l)) });
+    expect(await screen.findByText("The call didn't go through")).toBeTruthy();
+    expect(screen.queryByText(/21216/)).toBeNull();
+  });
+
   it("the page keeps one h1", async () => {
     phoneRun();
     await page();

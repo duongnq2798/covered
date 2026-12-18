@@ -11,12 +11,16 @@ import { hashToken } from "../staff/tokens.js";
 import { ConcurrencyCap } from "../web/rate-limit.js";
 import type { JudgeLanes } from "./judge-lanes.js";
 import { ipHash } from "./limits.js";
+import { callInCodeMatches, callInOn } from "./call-in.js";
 import { checkPhone, codeMatches, phoneHash, phoneModeOn, refusedNumbers } from "./phone.js";
 import { purgeSandbox, type RunsRepo, type RunEndReason, type RunRow } from "./runs-repo.js";
 
 export type TryRefusal = "daily_budget" | "ip_limit" | "busy" | "phone_off" | "bad_code" | "code_tries" | "consent" | "bad_number" | "country" | "number_limit" | "phone_daily_limit";
 export type PhoneRequest = { accessCode: string; number: string; country: string; consent: boolean };
 export type CreateResult = { ok: true; runId: string; writeKey: string } | { ok: false; reason: TryRefusal };
+/** Why a call-in was refused (said on the call); no_code: nothing was entered or said, which is not counted as a wrong code. */
+export type CallInRefusal = "phone_off" | "bad_number" | "code_tries" | "no_code" | "bad_code" | "daily_budget" | "number_limit" | "busy" | "phone_daily_limit";
+export type CallInResult = { ok: true; runId: string; sandboxId: string; callerId: string } | { ok: false; reason: CallInRefusal };
 export type SayRefusal = { ok: false; reason: "empty" | "too_long" | "too_many" | "not_open" | "ended" | "spend_cap" };
 
 const DAY = 86_400_000;
@@ -39,6 +43,8 @@ export interface RunServiceDeps {
   db: Db; repo: Repo; runs: RunsRepo; coordinator: CampaignCoordinator; events: EventStore; clock: Clock; spend: SpendGovernor;
   lanes: JudgeLanes; config: Config;
   onError: (err: unknown, where: string) => void;
+  /** A call-in run ended on its own limit (time or spend): the judge's call is closed with that reason. */
+  onCallInEnd?: (sandboxId: string, reason: RunEndReason) => void;
 }
 
 /** Try it runs (spec §3.1, §5): create within the limits, end on time or spend, purge after 7 days. */
@@ -120,6 +126,69 @@ export class RunService {
     }
   }
 
+  /**
+   * Try it by calling in (2026-12-18): the judge called the agency number from `from` and gave the access code. The same
+   * limits as a phone run, keyed by the calling number's hash instead of an address; every refusal comes before anything is
+   * seeded. The run's sandbox is a judge sandbox like any other, but no call-out is made: the judge reports it, as Lan, on
+   * the call, and `bindCampaign` then ties that campaign to the run. The number itself is stored nowhere.
+   */
+  async callIn(i: { from: string | undefined; digits?: string; speech?: string }): Promise<CallInResult> {
+    const c = this.d.config;
+    const now = this.d.clock.now();
+    const day = utcMidnight(now);
+    if (!callInOn(c)) return { ok: false, reason: "phone_off" };
+    if (typeof i.from !== "string" || !/^\+[1-9]\d{6,14}$/.test(i.from)) return { ok: false, reason: "bad_number" };
+    const hash = phoneHash(c.sessionSecret, i.from);
+    const codeKey = `call:${hash}`; // the wrong-code table's key for a calling number (the web's is an address hash)
+    if (this.d.runs.countCodeRefusalsSince(codeKey, day) >= c.TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY) return { ok: false, reason: "code_tries" };
+    if (!i.digits?.trim() && !i.speech?.trim()) return { ok: false, reason: "no_code" };
+    if (!callInCodeMatches({ digits: i.digits?.trim() || undefined, speech: i.speech }, c.TRY_PHONE_ACCESS_CODE!)) {
+      this.d.runs.recordCodeRefusal(codeKey, now);
+      return { ok: false, reason: "bad_code" };
+    }
+    if (this.d.spend.today().totalUsd >= c.DAILY_SPEND_CEILING_USD) return { ok: false, reason: "daily_budget" };
+    if (this.d.runs.countPhoneSince(hash, day) >= c.TRY_PHONE_CALLS_PER_NUMBER_PER_DAY) return { ok: false, reason: "number_limit" };
+    if (this.d.runs.hasLivePhone(hash)) return { ok: false, reason: "busy" };
+    if (this.d.runs.countPhoneRunsSince(day) >= c.TRY_PHONE_CALLS_PER_DAY) return { ok: false, reason: "phone_daily_limit" };
+    const release = this.atOnce.acquire("all");
+    if (!release) return { ok: false, reason: "busy" };
+    const runId = randomBytes(16).toString("base64url");
+    const sandboxId = `run_${runId}`;
+    const prefix = `${runId.slice(0, 8)}_`;
+    try {
+      seedSandbox(this.d.db, { sandboxId, now, idPrefix: prefix, kind: "judge" });
+      this.d.runs.insert({
+        id: runId, sandboxId, campaignId: "", writeKeyHash: hashToken(c.sessionSecret, randomBytes(32).toString("base64url")), ipHash: codeKey,
+        mode: "call_in", phoneHash: hash, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + KEEP_MS).toISOString(),
+      });
+      this.release.set(runId, release);
+      this.timers.set(runId, this.d.clock.setTimer(new Date(now.getTime() + c.TRY_RUN_MAX_MINUTES * 60_000), () => this.end(runId, "time_limit").catch((err: unknown) => this.d.onError(err, "run time limit"))));
+      return { ok: true, runId, sandboxId, callerId: `${prefix}cg_lan` };
+    } catch (err) {
+      this.close(runId);
+      if (this.d.runs.find(runId)) await this.finish(runId, "dropped", CREATE_FAILED).catch((e: unknown) => this.d.onError(e, "call-in create cleanup"));
+      else if (this.d.repo.sandboxKind(sandboxId) === "judge") this.purge({ sandboxId });
+      release();
+      throw err;
+    }
+  }
+
+  /** The judge reported the call-out on a call-in run: its campaign is the run's, and the run ends when it settles. */
+  bindCampaign(sandboxId: string, campaignId: string): void {
+    const run = this.d.runs.findBySandbox(sandboxId);
+    if (!run || run.mode !== "call_in" || run.endedAt || !this.d.runs.bindCampaign(run.id, campaignId)) return;
+    this.unsubscribe.set(run.id, this.d.events.subscribe(() => {
+      queueMicrotask(() => { if (this.settled(campaignId)) void this.end(run.id, "finished").catch((err: unknown) => this.d.onError(err, "run auto-finish")); });
+    }, { campaignId }));
+  }
+
+  /** The judge's call on a call-in run ended. Before any call-out there is nothing left to run; after one, the campaign ends it. */
+  callInEnded(sandboxId: string): void {
+    const run = this.d.runs.findBySandbox(sandboxId);
+    if (!run || run.mode !== "call_in" || run.endedAt || run.campaignId) return;
+    void this.end(run.id, "finished").catch((err: unknown) => this.d.onError(err, "call-in end"));
+  }
+
   find(runId: string): RunRow | null { return this.d.runs.find(runId); }
 
   /** What the status route says: how many messages the judge may still send, and how long a run may last. */
@@ -165,11 +234,14 @@ export class RunService {
    */
   checkSpend(sandboxId: string): void {
     const run = this.d.runs.findBySandbox(sandboxId);
-    if (!run || run.endedAt || run.mode !== "phone") return;
+    if (!run || run.endedAt || run.mode === "text") return;
     const c = this.d.config;
     const minutes = Math.ceil((this.d.clock.now().getTime() - Date.parse(run.createdAt)) / 60_000);
-    const liveLeg = minutes * c.TWILIO_PRICE_PER_MIN_USD + c.TWILIO_AMD_PRICE_USD;
-    if (this.d.repo.campaignSpend(run.campaignId) + liveLeg > c.TRY_RUN_LLM_CAP_USD) {
+    // A call-in run's live leg is the judge's own call (no AMD); its spend so far is the whole sandbox's, the call-out's
+    // conversation included, which has no campaign yet when it starts.
+    const liveLeg = minutes * c.TWILIO_PRICE_PER_MIN_USD + (run.mode === "phone" ? c.TWILIO_AMD_PRICE_USD : 0);
+    const spent = run.mode === "call_in" ? this.d.runs.sandboxSpend(sandboxId) : this.d.repo.campaignSpend(run.campaignId);
+    if (spent + liveLeg > c.TRY_RUN_LLM_CAP_USD) {
       void this.end(run.id, "spend_cap").catch((err: unknown) => this.d.onError(err, "run spend end"));
     }
   }
@@ -182,7 +254,11 @@ export class RunService {
   private async finish(runId: string, reason: RunEndReason, words: string): Promise<void> {
     const run = this.d.runs.find(runId);
     if (!run || !this.close(runId, reason)) return;
-    await this.closeCampaign(run, words);
+    if (run.mode === "call_in" && (reason === "time_limit" || reason === "spend_cap")) {
+      try { this.d.onCallInEnd?.(run.sandboxId, reason); } catch (err) { this.d.onError(err, "call-in close"); }
+    }
+    // A call-in run that ends before the judge reported anything has no campaign to stop.
+    if (run.campaignId) await this.closeCampaign(run, words);
   }
 
   /**

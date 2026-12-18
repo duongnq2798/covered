@@ -11,7 +11,8 @@ export function xmlEscape(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting: string; parameters: Record<string, string>; voice: RelayVoice }): string {
+/** `preamble`: a line said before the relay connects (Try it call-in: who the judge plays), in the relay's language. */
+export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting: string; parameters: Record<string, string>; voice: RelayVoice; preamble?: string }): string {
   const v = o.voice;
   const attrs: [string, string][] = [
     ["url", o.wsUrl],
@@ -30,7 +31,8 @@ export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting:
   const params = Object.entries(o.parameters)
     .map(([name, value]) => `<Parameter name="${xmlEscape(name)}" value="${xmlEscape(value)}"/>`)
     .join("");
-  return `${XML_HEADER}<Response><Connect action="${xmlEscape(o.actionUrl)}"><ConversationRelay ${attrText}>${params}</ConversationRelay></Connect></Response>`;
+  const before = o.preamble ? `<Say language="${xmlEscape(v.language)}">${xmlEscape(o.preamble)}</Say>` : "";
+  return `${XML_HEADER}<Response>${before}<Connect action="${xmlEscape(o.actionUrl)}"><ConversationRelay ${attrText}>${params}</ConversationRelay></Connect></Response>`;
 }
 
 export function hangupTwiml(): string {

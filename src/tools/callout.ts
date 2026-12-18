@@ -9,7 +9,7 @@ export interface CalloutToolDeps {
    * `calling` must list only people whose phones are actually being called; when nobody is, `say` replaces the default line
    * and `escalated` says the office has taken over.
    */
-  startCampaign?: (campaignId: string, ctx: ToolContext) => Promise<{ calling: string[]; say?: string; escalated?: boolean }>;
+  startCampaign?: (campaignId: string, ctx: ToolContext) => Promise<{ calling: string[]; say?: string; escalated?: boolean; stayOnLine?: boolean }>;
   /** Cancels through the coordinator so in-flight calls wrap up; without it the repo cancels directly (Plan 1). */
   cancelCampaign?: (campaignId: string, ctx: ToolContext) => Promise<CancelResult>;
 }
@@ -18,6 +18,9 @@ const UNKNOWN_CALLER: ToolResult = {
   ok: false, error: "unknown_caller", retryable: false,
   say: "I can't match this phone number to a caregiver, so I can't change shifts. I can leave a note for the office.",
 };
+
+/** Said after "I'm calling …" when the caller will hear the outcome on this call: end_call must wait for it. */
+export const STAY_LINE = " Stay on the line: I'll tell you who takes it.";
 
 const CALLOUT_ERRORS: Record<string, string> = {
   shift_not_found: "I couldn't find that shift.",
@@ -50,13 +53,15 @@ export function calloutTools(deps: CalloutToolDeps = {}): ToolSpec<any>[] {
       if (!r.ok) return { ok: false, error: r.error, say: CALLOUT_ERRORS[r.error] ?? "I couldn't do that.", retryable: false };
       if (deps.startCampaign) {
         // Same truth for a first report and a repeat: say only what the campaign is really doing right now.
-        const { calling, say: said, escalated } = await deps.startCampaign(r.campaign.id, ctx);
+        const { calling, say: said, escalated, stayOnLine } = await deps.startCampaign(r.campaign.id, ctx);
+        // Try it by calling in: the caller hears who covers on this same call (nobody calls them back), so they are asked to stay.
+        const stay = stayOnLine === true && calling.length > 0;
         const say = calling.length
-          ? (r.alreadyExisted ? "That call-out was already logged and I'm working on it." : `I'm calling ${joinNames(calling)} now.`)
+          ? (r.alreadyExisted ? "That call-out was already logged and I'm working on it." : `I'm calling ${joinNames(calling)} now.`) + (stay ? STAY_LINE : "")
           : said ?? "I'm looking for cover now.";
         return {
           ok: true,
-          data: { campaign_id: r.campaign.id, already_reported: r.alreadyExisted, finding_cover: calling.length > 0 || !escalated, calling },
+          data: { campaign_id: r.campaign.id, already_reported: r.alreadyExisted, finding_cover: calling.length > 0 || !escalated, calling, ...(stay ? { stay_on_line: true } : {}) },
           say,
         };
       }

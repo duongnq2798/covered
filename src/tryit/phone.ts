@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { isSupportedCountry, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
+import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js/max";
 import type { Config } from "../config.js";
 
 export type PhoneCheck = { ok: true; e164: string } | { ok: false; reason: "bad_number" | "country" };
@@ -24,6 +24,15 @@ export function checkPhone(i: { number: string; country: string; allowed: readon
 export const phoneHash = (secret: string, e164: string): string => createHmac("sha256", secret).update(`phone:${e164}`).digest("base64url");
 
 export const phoneModeOn = (c: Config): boolean => c.telephony === "twilio" && Boolean(c.TRY_PHONE_ACCESS_CODE);
+
+/**
+ * The countries "Call my phone" offers: TRY_PHONE_COUNTRIES without the +1 ones. Twilio refuses this account's calls to +1
+ * numbers (error 21216: it was registered outside the US), so a judge there calls Covered instead (call-in, 2026-12-18).
+ */
+export function callMeCountries(c: Config): string[] {
+  if (!phoneModeOn(c)) return [];
+  return c.TRY_PHONE_COUNTRIES.filter((code) => isSupportedCountry(code) && getCountryCallingCode(code as CountryCode) !== "1");
+}
 
 /** Constant time over equal-length digests, so neither the code nor its length leaks through timing. */
 export function codeMatches(given: string, expected: string): boolean {

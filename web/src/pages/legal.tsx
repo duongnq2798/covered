@@ -17,7 +17,7 @@ export const PRIVACY_SECTIONS: readonly DocSection[] = [
         <li>No analytics, no ads, no trackers. Nothing is sold or shared for marketing.</li>
         <li>One cookie, and only when staff sign in. Visitors and Try it get none.</li>
         <li>A Try it run keeps its words and steps for 7 days, and anyone with its link can read them. Then it is deleted.</li>
-        <li>In phone mode, your number is used for one call and erased when the run ends.</li>
+        <li>In phone mode, when you call Covered, your number is never stored: only a keyed hash of it, for the daily limits, deleted with the run.</li>
         <li>Calls are not recorded. Covered stores the words, as text, not the audio.</li>
       </ul>
     ),
@@ -48,11 +48,11 @@ export const PRIVACY_SECTIONS: readonly DocSection[] = [
     title: "Your number, in phone mode",
     body: (
       <ul>
-        <li>Your number is kept only inside your run while it is live, and handed to Twilio to place that one call. Pages and the receipt show it masked, with no more than its last two digits.</li>
-        <li>When the run ends, the number is overwritten. A keyed hash of it stays with the run for 7 days, so the server can enforce 2 calls per number a day, and is deleted with the run.</li>
+        <li>When you call Covered, your number is never written down. A keyed hash of it stays with your run for 7 days, so the server can enforce 2 runs per number a day and count wrong access codes, and is deleted with the run. Your run has no link and no receipt; its words are kept as text for those 7 days.</li>
+        <li>When Covered calls you instead (outside the US and Canada), your number is kept only inside your run while it is live, and handed to Twilio to place that one call. Pages and the receipt show it masked, with no more than its last two digits. When the run ends, the number is overwritten, and the same keyed hash stays for 7 days.</li>
         <li>The server's log line for the call shows the number masked to its last four digits.</li>
         <li>If you say your number out loud on the call, those words are part of the run's text for its 7 days, like anything else you say.</li>
-        <li>Covered leaves no message on your voicemail, and does not record the call.</li>
+        <li>Covered never calls you back, sends no texts, leaves no message on your voicemail, and does not record the call.</li>
       </ul>
     ),
   },
@@ -109,7 +109,7 @@ export const TERMS_SECTIONS: readonly DocSection[] = [
     title: "Using Try it",
     body: (
       <ul>
-        <li>Phone mode may call only a phone that is yours. You confirm that with a tick before Covered dials, and the access code is given out by the team for that purpose.</li>
+        <li>Call Covered only from a phone that is yours, and let it call only a phone that is yours: you confirm that with a tick before Covered dials. The access code is given out by the team for that purpose.</li>
         <li>Do not type anyone's private details (health, addresses, numbers) into a run. Runs are demonstrations, and a receipt can be opened by anyone you share its link with.</li>
         <li>The limits on runs (per address, per number and per day) keep the bill bounded. Please don't try to get around them.</li>
         <li>Covered is an AI and can misunderstand. Nothing it says in a demo books real work or reaches a real client.</li>

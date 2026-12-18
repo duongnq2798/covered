@@ -32,7 +32,7 @@ export function buildReceipt(i: { run: RunRow; events: CampaignEvent[]; turns: T
   const timed = i.turns.flatMap((t) => (t.tFirstSend === null ? [] : [t.tFirstSend - t.tPrompt]));
   return {
     runId: i.run.id,
-    mode: i.run.mode,
+    mode: i.run.mode === "phone" ? "phone" : "text", // a call-in run has no receipt (try-routes answers 404)
     campaignId: i.run.campaignId,
     status: board.status,
     startedAt: i.run.createdAt,

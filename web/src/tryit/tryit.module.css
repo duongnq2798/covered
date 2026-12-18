@@ -10,6 +10,9 @@
 .card h1 {
   margin: 0;
   letter-spacing: -0.03em;
+  /* At 200 % text the h1's size (part vw) keeps "replacement" wider than a 320 px phone: let it hyphenate, or break. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .lead {
   margin: 0;
@@ -468,4 +471,35 @@
   background: var(--surface);
   color: var(--ink);
   font: inherit;
+}
+
+/* Call-in (2026-12-18): the number to call, then what happens on the call. */
+.callIn {
+  display: grid;
+  gap: var(--space-4);
+  justify-self: stretch;
+  /* At 200 % text on a 320 px phone the rem paddings leave little room: shrink and wrap, never scroll sideways. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(var(--space-3), 4vw, var(--space-5));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--sunken);
+}
+.callNumber {
+  margin: 0;
+  font-size: var(--step-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.callLink {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.callSteps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25em;
 }

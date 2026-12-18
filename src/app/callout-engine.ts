@@ -6,7 +6,8 @@ import type { Repo } from "../domain/repo.js";
 import { calloutSystemPrompt } from "../llm/prompts/callout.js";
 import type { Role } from "../domain/types.js";
 import type { LlmAdapter } from "../llm/types.js";
-import type { EngineFactory, MiniLog } from "../relay/session.js";
+import type { EngineFactory, MiniLog, SessionControl } from "../relay/session.js";
+import type { CallRecord } from "../domain/types.js";
 import { calloutTools, type CalloutToolDeps } from "../tools/callout.js";
 import { ToolRegistry } from "../tools/registry.js";
 import type { RoleKits, UsageSink } from "./role-kits.js";
@@ -16,6 +17,11 @@ export function makeEngineFactory(deps: {
   kits?: RoleKits; llmFor?: (role: Role) => LlmAdapter; onUsage?: UsageSink;
   /** Opt-in (Try it): a turn failed and its fallback line was said. Unset, a call goes on exactly as before. */
   onTurnError?: (i: { callId: string; attemptId: string | null }) => void;
+  /**
+   * Opt-in (Try it, call-in): a caller's call-out session has its engine. What it returns runs when the engine is disposed.
+   * Unset, a call-out goes on exactly as before.
+   */
+  onCalloutSession?: (i: { call: CallRecord; engine: ConversationEngine; control: SessionControl }) => (() => void) | void;
 }): EngineFactory {
   const registry = new ToolRegistry(calloutTools(deps.calloutDeps));
   const systems = { en: calloutSystemPrompt(deps.config.AGENCY_NAME, "en"), vi: calloutSystemPrompt(deps.config.AGENCY_NAME, "vi") };
@@ -88,8 +94,10 @@ export function makeEngineFactory(deps: {
       onTurnFailed: deps.onTurnError ? () => deps.onTurnError?.({ callId: call.id, attemptId: null }) : undefined,
     });
     const dispose = engine.dispose.bind(engine);
+    let detach: (() => void) | void = undefined;
     engine.dispose = () => {
       live.delete(call.id);
+      try { detach?.(); } catch (err) { deps.log.error({ err, callId: call.id }, "call-out session detach failed"); }
       dispose();
     };
     engine.seed([
@@ -97,6 +105,9 @@ export function makeEngineFactory(deps: {
       { kind: "assistant", spoken: greeting, toolCalls: [] },
     ]);
     live.add(call.id); // after everything that can throw; no await since the check above
+    try {
+      detach = deps.onCalloutSession?.({ call, engine, control });
+    } catch (err) { deps.log.error({ err, callId: call.id }, "call-out session hook failed"); }
     return engine;
   };
 }

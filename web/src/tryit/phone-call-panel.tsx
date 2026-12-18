@@ -8,7 +8,7 @@ import { coachLine } from "./coach";
 import { Chat, phoneState, timeLimitLine, type PhoneState } from "./phone-panel";
 import s from "./tryit.module.css";
 import type { ChatLine } from "./use-run";
-import { PHONE_NOT_THROUGH, PHONE_STATES } from "./words";
+import { PHONE_NOT_THROUGH, PHONE_STATES, PHONE_US_BLOCKED, PHONE_US_BLOCKED_ACTION } from "./words";
 
 const SPEND_LIMIT = "This run has reached its limit.";
 
@@ -27,7 +27,10 @@ export function PhoneCallPanel({ runId, board, minh, lines, status, isPageHeadin
   // A server restart ends the run "dropped" and hangs the call up; the lane only says it ended (spec §3.6).
   const state: PhoneState = status?.endReason === "dropped" && lane !== "missed" ? "dropped" : lane;
   // A failed lane that was never answered never connected: nothing dropped (the create failed, or the line was at its cap).
-  const heading = lane === "dropped" && minh?.state === "failed" && !minh.answeredAt ? PHONE_NOT_THROUGH : PHONE_STATES[state];
+  const notThrough = lane === "dropped" && minh?.state === "failed" && !minh.answeredAt;
+  const heading = notThrough ? PHONE_NOT_THROUGH : PHONE_STATES[state];
+  // The carrier's own reason, when it gave one this page can name (Twilio 21216: no calls to +1 from this account).
+  const usBlocked = notThrough && status?.callError === "us_calls_blocked";
   const Heading = isPageHeading ? "h1" : "h2";
   const limit = status?.endReason === "time_limit" ? timeLimitLine(status) : status?.endReason === "spend_cap" ? SPEND_LIMIT : null;
   const coach = board && state === "talking" ? coachLine(board, minh) : null;
@@ -43,6 +46,12 @@ export function PhoneCallPanel({ runId, board, minh, lines, status, isPageHeadin
       {lines.length > 0 ? <Chat lines={lines} person={null} /> : null}
       {coach ? <p className={s.coach}><Glyph name="dot" size={12} />{coach}</p> : null}
       {limit ? <p className={s.phoneLine}>{limit}</p> : null}
+      {usBlocked ? (
+        <div className={s.notice}>
+          <p>{PHONE_US_BLOCKED}</p>
+          <PillLink href={paths.try()} variant="secondary">{PHONE_US_BLOCKED_ACTION}</PillLink>
+        </div>
+      ) : null}
       {over ? <PillLink href={paths.receipt(runId)} variant="secondary">See your receipt</PillLink> : null}
     </section>
   );

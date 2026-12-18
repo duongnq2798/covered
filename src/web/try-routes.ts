@@ -9,7 +9,8 @@ import type { JudgeLanes } from "../tryit/judge-lanes.js";
 import { buildReceipt } from "../tryit/receipt.js";
 import type { PhoneRequest, RunService } from "../tryit/runs.js";
 import type { RunRow, RunsRepo } from "../tryit/runs-repo.js";
-import { phoneModeOn } from "../tryit/phone.js";
+import { callInNumber } from "../tryit/call-in.js";
+import { callMeCountries } from "../tryit/phone.js";
 import { summarize } from "./campaigns.js";
 import type { ConcurrencyCap } from "./rate-limit.js";
 import { registerScopedStream, type StreamDeps } from "./sse.js";
@@ -65,7 +66,11 @@ export interface TryRouteDeps {
  * is the write one. An unknown, malformed and purged id answer the same 404 on every route.
  */
 export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): void {
-  const known = (id: unknown): RunRow | null => (typeof id === "string" && RUN_ID.test(id) ? deps.runsRepo.find(id) : null);
+  // A call-in run (the judge called Covered) has no web link: its id is never given out, and every route answers 404.
+  const known = (id: unknown): RunRow | null => {
+    const run = typeof id === "string" && RUN_ID.test(id) ? deps.runsRepo.find(id) : null;
+    return run && run.mode !== "call_in" ? run : null;
+  };
   const missing = (reply: FastifyReply) => reply.code(404).send(runNotFound());
   const idOf = (req: FastifyRequest) => (req.params as { id?: string }).id;
 
@@ -89,7 +94,10 @@ export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): voi
     return reply.code(201).send({ runId: r.runId, writeKey: r.writeKey } satisfies TryRunCreated);
   });
 
-  app.get("/api/try/options", async () => ({ phone: phoneModeOn(deps.config) ? { countries: deps.config.TRY_PHONE_COUNTRIES } : null }) satisfies TryOptions);
+  app.get("/api/try/options", async () => {
+    const countries = callMeCountries(deps.config);
+    return { phone: countries.length > 0 ? { countries } : null, callIn: callInNumber(deps.config) } satisfies TryOptions;
+  });
 
   app.get("/api/try/runs/:id", async (req, reply) => {
     const run = known(idOf(req));
@@ -100,7 +108,11 @@ export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): voi
   app.get("/api/try/runs/:id/status", async (req, reply): Promise<TryRunStatus | FastifyReply> => {
     const run = known(idOf(req));
     if (!run) return missing(reply);
-    return { mode: run.mode, endedAt: run.endedAt, endReason: run.endReason, messagesLeft: run.endedAt ? 0 : deps.runs.messagesLeft(run.id), maxMinutes: deps.config.TRY_RUN_MAX_MINUTES };
+    return {
+      mode: run.mode === "phone" ? "phone" : "text", endedAt: run.endedAt, endReason: run.endReason,
+      messagesLeft: run.endedAt ? 0 : deps.runs.messagesLeft(run.id), maxMinutes: deps.config.TRY_RUN_MAX_MINUTES,
+      callError: run.dialError === "twilio_21216" ? "us_calls_blocked" : null,
+    };
   });
 
   app.get("/api/try/runs/:id/receipt", async (req, reply) => {

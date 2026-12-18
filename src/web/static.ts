@@ -116,7 +116,7 @@ const NOT_BUILT = "The web app is not built yet. Run: npm run web:build";
 const SERVER_PREFIXES = ["/api/", "/twilio/", "/twiml/", "/relay/"];
 
 /**
- * tryPhone: phone mode is on (spec: Try it phone). /try then carries data-try-phone on <html>, so its "Call my phone" choice
+ * tryPhone: phone mode is on (spec: Try it phone). /try then carries data-try-phone on <html>, so its phone choices ("Call Covered")
  * is laid out on the first paint instead of pushing the page down when /api/try/options answers (layout shift).
  */
 export function registerWebApp(app: FastifyInstance, o: { root: string; tryPhone?: boolean }): void {

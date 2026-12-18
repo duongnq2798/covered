@@ -29,6 +29,7 @@ function parseStatus(x: unknown): TryRunStatus | null {
     messagesLeft: typeof v.messagesLeft === "number" && Number.isFinite(v.messagesLeft) ? v.messagesLeft : 0,
     // No number, no minutes: the page then words the limit without one, never a guess.
     maxMinutes: typeof v.maxMinutes === "number" && Number.isInteger(v.maxMinutes) && v.maxMinutes > 0 ? v.maxMinutes : 0,
+    callError: v.callError === "us_calls_blocked" ? "us_calls_blocked" : null,
   };
 }
 

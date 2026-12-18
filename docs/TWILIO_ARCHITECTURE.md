@@ -58,6 +58,22 @@ Dana (on-call) ◄─│ handoff: relay `end` + handoffData → /relay/ended →
                  └──────────────────────────────────────────────────────────┘
 ```
 
+### Try it, phone mode: the judge calls in (2026-12-18)
+
+The account behind the demo was registered outside the US and has no Business Primary Customer Profile, so Twilio refuses its outbound calls to +1 numbers (error 21216); inbound calls from +1 numbers work. A judge in the US or Canada therefore tries Covered by calling it:
+
+```
+judge's phone ──► US number → POST /twiml/inbound (caller not on the demo roster, phone mode on)
+                    <Gather input="dtmf speech" action=/twiml/try/code>   "enter your access code, then #, or say it"
+                  POST /twiml/try/code (signed): code right → a judge run (mode call_in) with its own sandbox
+                    <Say>you're Lan…</Say><Connect><ConversationRelay role=callout callId=…>   (the normal call-out agent)
+                  report_callout → the run's campaign: Minh, Rosa, Grace ring on the judge sandbox's fake phone
+                  (all three played by AI; no REST call is made) → each "caller hears" line is said on the judge's call
+                  → the last one, then a goodbye, closes the call
+```
+
+The access code is `TRY_PHONE_ACCESS_CODE`: its keypad form (letters on their phone keys) or its spoken form. Wrong codes, runs per number (`TRY_PHONE_CALLS_PER_NUMBER_PER_DAY`, one live at a time), phone runs per day, the daily spend ceiling, the run's time limit and its spend cap all apply; the number is kept only as a keyed hash. "Call my phone" (Covered calls the judge) is offered only for countries outside +1, and a phone run whose call Twilio refuses with 21216 says so on its page.
+
 ## Configuration defaults (to be tuned by measurement)
 
 - `ttsProvider="ElevenLabs"` with a warm, clear voice; `transcriptionProvider="Deepgram"`, `speechModel` nova-3 (evaluate Flux for turn detection).

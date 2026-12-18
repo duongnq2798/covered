@@ -97,7 +97,10 @@ export function migrate(db: Db): void {
       WHERE consent_at IS NULL AND sandbox_id IN (SELECT id FROM sandboxes WHERE kind IN ('demo','judge'))`);
   }
   if (columns(db, "calls").length > 0) db.exec(`CREATE INDEX IF NOT EXISTS calls_real_started ON calls(started_at) WHERE call_sid GLOB '${REAL_SID_GLOB}'`);
-  addColumns(db, "runs", { mode: "TEXT NOT NULL DEFAULT 'text'", phone_hash: "TEXT" });
+  // Try it by calling in (2026-12-18) widens the mode CHECK: a runs table from before is rebuilt, its rows kept.
+  rebuildIfOld(db, "runs", "'call_in'");
+  if (columns(db, "runs").length > 0) db.exec("CREATE INDEX IF NOT EXISTS runs_ip ON runs(ip_hash, created_at)");
+  addColumns(db, "runs", { mode: "TEXT NOT NULL DEFAULT 'text'", phone_hash: "TEXT", dial_error: "TEXT" });
   // Created here, not in schema.sql: on an old database schema.sql runs before this adds phone_hash, so the index would fail there.
   if (columns(db, "runs").includes("phone_hash")) db.exec("CREATE INDEX IF NOT EXISTS runs_phone ON runs(phone_hash, created_at)");
 }

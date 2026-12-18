@@ -340,10 +340,13 @@ CREATE TABLE IF NOT EXISTS runs (
   ip_hash TEXT NOT NULL,
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
-  mode TEXT NOT NULL DEFAULT 'text' CHECK (mode IN ('text','phone')),
+  -- call_in: the judge called the agency number as Lan (2026-12-18); nobody is called but AI-played caregivers.
+  mode TEXT NOT NULL DEFAULT 'text' CHECK (mode IN ('text','phone','call_in')),
   phone_hash TEXT,
   ended_at TEXT,
-  end_reason TEXT CHECK (end_reason IN ('finished','time_limit','spend_cap','dropped'))
+  end_reason TEXT CHECK (end_reason IN ('finished','time_limit','spend_cap','dropped')),
+  -- A phone run's call the carrier refused to place: its error (e.g. twilio_21216), never the number.
+  dial_error TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_ip ON runs(ip_hash, created_at);
 

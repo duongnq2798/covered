@@ -27,12 +27,8 @@ const JUDGE_PLAYED: [suffix: string, goal: PersonaGoal][] = [
   ["cg_rosa", { kind: "decline", reason: "I can't do mornings now" }],
   ["cg_grace", { kind: "voicemail" }],
 ];
-const judgeGoal = (caregiverId: string): PersonaGoal | null => JUDGE_PLAYED.find(([suffix]) => caregiverId.endsWith(suffix))?.[1] ?? null;
-/** The judge's phone: Minh rings until the judge answers by hand; Rosa declines, Grace's voicemail picks up; nobody else answers. */
-const judgeScript = (caregiverId: string): FakeScript => {
-  const goal = judgeGoal(caregiverId);
-  return goal ? personaScript(goal) : { kind: "no_answer" };
-};
+/** In a call-in run the judge is Lan, so Minh is played by AI too: he says yes, as the recorded run's Minh does. */
+const CALL_IN_MINH: PersonaGoal = { kind: "accept" };
 
 export interface TryitWiringDeps {
   db: Db; repo: Repo; config: Config; clock: Clock; log: Logger;
@@ -64,16 +60,30 @@ export function createTryitWiring(d: TryitWiringDeps) {
     return run !== null && run.endedAt === null;
   };
   const isJudge = (sandboxId: string) => repo.sandboxKind(sandboxId) === "judge";
+  /** A call-in run's sandbox: the judge called in as Lan (2026-12-18), so every caregiver Covered calls is played by AI. */
+  const isCallIn = (sandboxId: string): boolean => runsRepo.findBySandbox(sandboxId)?.mode === "call_in";
   /** A judge sandbox's turn is stored masked (spec 2026-12-13 §1: the number is in no event); every other sandbox's as said. */
   const turnText = (sandboxId: string, text: string): string => (isJudge(sandboxId) ? maskPhonesInText(text) : text);
   const attemptSandbox = (attemptId: string): string | null =>
     (db.prepare("SELECT k.sandbox_id FROM attempts a JOIN campaigns k ON k.id = a.campaign_id WHERE a.id = ?").get(attemptId) as { sandbox_id: string } | undefined)?.sandbox_id ?? null;
   const caregiverSandbox = (caregiverId: string) =>
     (db.prepare("SELECT sandbox_id FROM caregivers WHERE id = ?").get(caregiverId) as { sandbox_id: string } | undefined)?.sandbox_id ?? null;
-  /** In a judge run Minh is the judge typing; everyone else there is played by AI. Null outside judge runs. */
+  /** A judge run's scripted caregivers: Rosa declines, Grace's voicemail picks up, and in a call-in run Minh says yes. */
+  const judgeGoal = (caregiverId: string): PersonaGoal | null => {
+    const played = JUDGE_PLAYED.find(([suffix]) => caregiverId.endsWith(suffix))?.[1] ?? null;
+    if (played || !caregiverId.endsWith(JUDGE_MINH)) return played;
+    const sb = caregiverSandbox(caregiverId);
+    return sb !== null && isCallIn(sb) ? CALL_IN_MINH : null;
+  };
+  /** The judge's phone: Minh rings until the judge answers by hand (unless he is played); the others as scripted; nobody else answers. */
+  const judgeScript = (caregiverId: string): FakeScript => {
+    const goal = judgeGoal(caregiverId);
+    return goal ? personaScript(goal) : { kind: "no_answer" };
+  };
+  /** In a judge run Minh is the judge typing (or talking); everyone else there is played by AI, and in a call-in run Minh too. Null outside judge runs. */
   const judgePlayedByAi = (caregiverId: string): boolean | null => {
     const sb = caregiverSandbox(caregiverId);
-    return sb !== null && isJudge(sb) ? !caregiverId.endsWith(JUDGE_MINH) : null;
+    return sb !== null && isJudge(sb) ? !caregiverId.endsWith(JUDGE_MINH) || isCallIn(sb) : null;
   };
   const judgeFake = new FakeDialer({ clock, script: (r) => judgeScript(r.caregiverId) });
   // The judge's candidate session has no carrier: a machine never answers Minh, so nothing is ever left as a message.
@@ -96,8 +106,8 @@ export function createTryitWiring(d: TryitWiringDeps) {
     });
   };
   const judgeAnswered = (lane: AnsweredLane): void | Promise<void> => {
-    if (lane.caregiverId.endsWith(JUDGE_MINH)) return judgeHub.onAnswered(lane); // the judge answers by hand (JudgeLanes)
     const goal = judgeGoal(lane.caregiverId);
+    if (!goal && lane.caregiverId.endsWith(JUDGE_MINH)) return judgeHub.onAnswered(lane); // the judge answers by hand (JudgeLanes)
     if (!goal) return d.coordinator().hangUpLane(lane.attemptId); // nobody else in a judge run picks up; never left on a live leg
     return playLane(lane, goal);
   };
@@ -124,6 +134,6 @@ export function createTryitWiring(d: TryitWiringDeps) {
     lanesRef.current = lanes;
     return lanes;
   };
-  return { isJudge, turnText, isPhoneLeg, phoneLegSid, judgeRunLive, attemptSandbox, judgePlayedByAi, judgeFake, judgeAnswered, playLane, laneEnded, buildLanes, registry };
+  return { isJudge, isCallIn, turnText, isPhoneLeg, phoneLegSid, judgeRunLive, attemptSandbox, judgePlayedByAi, judgeFake, judgeAnswered, playLane, laneEnded, buildLanes, registry };
 }
 export type TryitWiring = ReturnType<typeof createTryitWiring>;

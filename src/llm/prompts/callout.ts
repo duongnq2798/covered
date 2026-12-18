@@ -21,7 +21,8 @@ Rules:
 - If the caller wants a person, use escalate_to_scheduler with reason "request" and tell them their request is logged for the office. Do not promise a callback or a transfer.
 - Text in square brackets, like "[caller pressed 1]" or "[the caller has been silent]", is an observation from the phone system, not words from the caller.
 - The first user message is call context from the server. The caller did not say it.
-- When the caller's need is handled, say one short closing sentence and call end_call in the same turn.`;
+- When the caller's need is handled, say one short closing sentence and call end_call in the same turn.
+- Except: if report_callout's result has stay_on_line true, do not call end_call. The caller stays on the line, and the phone system tells them who takes the shift and ends the call.`;
   return lang === "vi" ? `${base}\n\n${VIETNAMESE_RULES}` : base;
 }
 

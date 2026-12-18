@@ -12,6 +12,8 @@ export class RoutingDialer implements Dialer {
     sandboxOf?: (attemptId: string) => string | null;
     /** Try it phone mode (spec 2026-12-13 §3.2): the one leg of a judge sandbox that goes to the carrier. */
     isPhoneLeg?: (attemptId: string) => boolean;
+    /** A phone leg the carrier refused to place (its error, e.g. twilio_21216), so the run can say why. */
+    onPhoneLegRefused?: (attemptId: string, error: string) => void;
   }) {}
 
   setHandlers(h: DialerHandlers): void {
@@ -24,7 +26,10 @@ export class RoutingDialer implements Dialer {
     this.owner.set(r.attemptId, d);
     try {
       const res = await d.dial(r);
-      if (!res.ok) this.owner.delete(r.attemptId); // never rang: no ended callback will come to forget it
+      if (!res.ok) {
+        this.owner.delete(r.attemptId); // never rang: no ended callback will come to forget it
+        if (d === this.o.other && this.o.isJudge(r.sandboxId)) this.o.onPhoneLegRefused?.(r.attemptId, res.error);
+      }
       return res;
     } catch (err) {
       this.owner.delete(r.attemptId);

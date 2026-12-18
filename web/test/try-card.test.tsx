@@ -81,6 +81,52 @@ describe("/try: the card", () => {
       expect(await screen.findByText("That access code isn't right.")).toBeTruthy();
     });
 
+    describe("call-in (the judge calls Covered)", () => {
+      const callIn = { number: "+12015550123", display: "+1 (201) 555-0123" };
+      const withCallIn = (phone: unknown = null) => vi.fn(async (_url: string) => new Response(JSON.stringify({ phone, callIn }), { status: 200 }));
+
+      it("offers 'Call Covered' and no 'Call my phone' when no country can be called", async () => {
+        render(<TryCardPage fetchImpl={withCallIn() as unknown as typeof fetch} />);
+        expect(await screen.findByRole("radio", { name: "Call Covered" })).toBeTruthy();
+        expect(screen.queryByRole("radio", { name: "Call my phone" })).toBeNull();
+        expect((screen.getByRole("radio", { name: "Type" }) as HTMLInputElement).checked).toBe(true);
+      });
+
+      it("shows the number to call, the access-code step and what happens; there is nothing to start here", async () => {
+        const fetchImpl = withCallIn();
+        render(<TryCardPage fetchImpl={fetchImpl as unknown as typeof fetch} />);
+        fireEvent.click(await screen.findByRole("radio", { name: "Call Covered" }));
+        const link = screen.getByRole("link", { name: "+1 (201) 555-0123" });
+        expect(link.getAttribute("href")).toBe("tel:+12015550123");
+        expect(link.closest("p")!.textContent).toBe("Call +1 (201) 555-0123 from your phone");
+        expect(screen.getByText(/You're Lan, a caregiver, and you're sick today\./)).toBeTruthy();
+        const steps = screen.getByRole("list", { name: "What happens on the call" });
+        expect(steps.textContent).toMatch(/access code\. Enter it on your keypad and press #, or say it\./);
+        expect(steps.textContent).toMatch(/played by AI, so no other phone rings/);
+        expect(steps.textContent).toMatch(/Stay on the line/);
+        expect(screen.getByText(/never calls you back/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+        expect(screen.queryByLabelText("Access code")).toBeNull();
+        expect(fetchImpl.mock.calls.filter(([u]) => u === "/api/try/runs")).toHaveLength(0);
+        fireEvent.click(screen.getByRole("radio", { name: "Type" }));
+        expect(screen.getByRole("button", { name: "Start" })).toBeTruthy();
+        expect(screen.queryByRole("link", { name: "+1 (201) 555-0123" })).toBeNull();
+      });
+
+      it("keeps 'Call my phone' for countries the server can still call", async () => {
+        render(<TryCardPage fetchImpl={withCallIn({ countries: ["VN"] }) as unknown as typeof fetch} />);
+        expect(await screen.findByRole("radio", { name: "Call Covered" })).toBeTruthy();
+        expect(screen.getByRole("radio", { name: "Call my phone" })).toBeTruthy();
+      });
+
+      it("ignores a call-in answer that is not a number", async () => {
+        const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ phone: null, callIn: { number: "<b>", display: 3 } }), { status: 200 }));
+        render(<TryCardPage fetchImpl={fetchImpl as unknown as typeof fetch} />);
+        await waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+        expect(screen.queryByRole("radio", { name: "Call Covered" })).toBeNull();
+      });
+    });
+
     it("an options fetch that fails offers nothing new", async () => {
       const fetchImpl = vi.fn(async () => { throw new TypeError("offline"); });
       render(<TryCardPage fetchImpl={fetchImpl as unknown as typeof fetch} />);

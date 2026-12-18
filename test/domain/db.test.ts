@@ -101,6 +101,29 @@ describe("migrating a Plan 1 database file", () => {
   });
 });
 
+describe("migrating a runs table from before call-in mode", () => {
+  it("widens the mode check to call_in, adds dial_error, and keeps every run and both indexes", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "covered-db-")), "runs.db");
+    const old = new DatabaseSync(file);
+    old.exec(`CREATE TABLE runs (id TEXT PRIMARY KEY, sandbox_id TEXT NOT NULL, campaign_id TEXT NOT NULL, write_key_hash TEXT NOT NULL,
+      ip_hash TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'text' CHECK (mode IN ('text','phone')), phone_hash TEXT, ended_at TEXT,
+      end_reason TEXT CHECK (end_reason IN ('finished','time_limit','spend_cap','dropped')));
+      INSERT INTO runs (id, sandbox_id, campaign_id, write_key_hash, ip_hash, created_at, expires_at, mode, phone_hash)
+        VALUES ('r1', 'run_r1', 'cmp_1', 'k', 'ip', '2026-12-17T10:00:00Z', '2026-12-24T10:00:00Z', 'phone', 'h');`);
+    old.close();
+    const db = openDb(file);
+    expect(db.prepare("SELECT id, mode, phone_hash, dial_error FROM runs").all()).toEqual([{ id: "r1", mode: "phone", phone_hash: "h", dial_error: null }]);
+    db.prepare(`INSERT INTO runs (id, sandbox_id, campaign_id, write_key_hash, ip_hash, created_at, expires_at, mode)
+      VALUES ('r2', 'run_r2', '', 'k', 'ip', '2026-12-18T10:00:00Z', '2026-12-25T10:00:00Z', 'call_in')`).run();
+    expect(() => db.prepare("UPDATE runs SET mode = 'fax' WHERE id = 'r1'").run()).toThrow(/CHECK/);
+    const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='runs'").all() as { name: string }[]).map((r) => r.name);
+    expect(indexes).toEqual(expect.arrayContaining(["runs_ip", "runs_phone"]));
+    db.close();
+    openDb(file).close(); // idempotent
+  });
+});
+
 describe("inTransaction", () => {
   const setup = () => {
     const db = openDb(":memory:");
