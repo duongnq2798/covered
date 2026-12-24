@@ -38,7 +38,7 @@ export function tryHref(): string | null {
  * The demo video on YouTube (owner, 2026-12-17: "thêm 1 nút watch demo"), or null while there is none: then no button is
  * drawn. Only its id is kept; the player comes from youtube-nocookie.com and loads only once someone opens it.
  */
-export const DEMO_VIDEO_ID: string | null = "S8Gdje5ge28";
+export const DEMO_VIDEO_ID: string | null = "bjS3r7eOIlE";
 
 /** The embed address for a video id, or null for an id that is not one: YouTube ids are 11 letters, digits, - and _. */
 export function demoEmbedUrl(id: string | null = DEMO_VIDEO_ID): string | null {
