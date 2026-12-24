@@ -4,10 +4,10 @@ import websocket from "@fastify/websocket";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply } from "fastify";
 import { makeEngineFactory } from "./app/callout-engine.js";
 import type { RoleKits, UsageSink } from "./app/role-kits.js";
-import type { Role } from "./domain/types.js";
+import type { Person, Role } from "./domain/types.js";
 import type { CalloutToolDeps } from "./tools/callout.js";
 import { configWarnings, DEFAULT_BASE_URL, type Config } from "./config.js";
-import { calloutGreeting } from "./conversation/context.js";
+import { calloutGreeting, calloutHints } from "./conversation/context.js";
 import type { Repo } from "./domain/repo.js";
 import type { LlmAdapter } from "./llm/types.js";
 import { maskPhone, type Logger } from "./observability/log.js";
@@ -146,6 +146,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   /** Prompts for the access code a caller gets: the first, then two more after a wrong or empty answer. */
   const CODE_PROMPTS = 3;
 
+  const hintsFor = (caller: Person | null) => calloutHints(caller, caller ? repo.upcomingShifts(caller.id, new Date(), 36) : []);
+
   app.post("/twiml/inbound", async (req, reply) => {
     if (!twilioRequestOk(config, req)) return reply.code(403).send("invalid signature");
     const p = (req.body ?? {}) as Record<string, string>;
@@ -167,6 +169,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       greeting: calloutGreeting(config.AGENCY_NAME, caller, callLang(caller?.preferredLanguage)),
       parameters: { callId, role: "callout" },
       voice: voiceFor("callout", config, callLang(caller?.preferredLanguage)),
+      hints: hintsFor(caller),
     });
     return reply.type("text/xml").send(twiml);
   });
@@ -200,6 +203,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       greeting: calloutGreeting(config.AGENCY_NAME, lan, callLang(lan?.preferredLanguage)),
       parameters: { callId, role: "callout" },
       voice: voiceFor("callout", config, callLang(lan?.preferredLanguage)),
+      hints: hintsFor(lan),
     }));
   });
 
@@ -212,7 +216,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     const call = repo.getCall(callId);
     const startedAt = repo.callStartedAt(callId);
     if (deps.spend && call?.role === "callout" && call.direction === "inbound" && startedAt) {
-      deps.spend.recordCall({ sandboxId: call.sandboxId, campaignId: null, durationSec: (Date.now() - startedAt.getTime()) / 1000, answered: false });
+      deps.spend.recordCall({ sandboxId: call.sandboxId, campaignId: null, durationSec: (Date.now() - startedAt.getTime()) / 1000, answered: false, inbound: true });
     }
     // A call-in judge hung up: a run with no call-out yet is over (its own check; any other call is ignored there).
     if (call?.role === "callout" && call.direction === "inbound" && call.sandboxId !== config.DEMO_SANDBOX_ID) deps.tryit?.callIn?.ended(call.sandboxId);

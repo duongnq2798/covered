@@ -88,12 +88,13 @@ export class Repo {
 
   /**
    * What a caregiver may hear only after booking (spec §4.2 commitment 5): the full address and the care notes.
-   * Null unless this attempt's caregiver is the one booked on the shift.
+   * Null unless this attempt's caregiver is booked on the shift; the hours are their own part of a shared one.
    */
   bookingDetails(sandboxId: string, attemptId: string): { client: string; address: string; start_at: string; end_at: string; notes: string } | null {
-    const r = this.db.prepare(`SELECT c.display_name, c.full_address, c.notes_pre_accept, c.notes_post_accept, s.start_at, s.end_at
+    const r = this.db.prepare(`SELECT c.display_name, c.full_address, c.notes_pre_accept, c.notes_post_accept, COALESCE(p.start_at, s.start_at) AS start_at, COALESCE(p.end_at, s.end_at) AS end_at
       FROM attempts a JOIN campaigns k ON k.id = a.campaign_id JOIN shifts s ON s.id = k.shift_id JOIN clients c ON c.id = s.client_id
-      WHERE a.id = ? AND k.filled_by = a.caregiver_id AND s.assignee_id = a.caregiver_id AND s.status = 'covered' AND k.sandbox_id = ?`).get(attemptId, sandboxId) as Row | undefined;
+        LEFT JOIN shift_parts p ON p.campaign_id = k.id AND p.caregiver_id = a.caregiver_id
+      WHERE a.id = ? AND (p.caregiver_id IS NOT NULL OR (k.filled_by = a.caregiver_id AND s.assignee_id = a.caregiver_id)) AND s.status = 'covered' AND k.sandbox_id = ?`).get(attemptId, sandboxId) as Row | undefined;
     if (!r) return null;
     return {
       client: String(r.display_name), address: String(r.full_address), start_at: String(r.start_at), end_at: String(r.end_at),
@@ -259,6 +260,17 @@ export class Repo {
   turnTimings(callId: string): { tPrompt: number; tFirstSend: number | null }[] {
     const rows = this.db.prepare("SELECT t_prompt, t_first_send FROM turns WHERE call_id = ? AND synthetic = 0 ORDER BY idx").all(callId) as Row[];
     return rows.map((r) => ({ tPrompt: Number(r.t_prompt), tFirstSend: r.t_first_send == null ? null : Number(r.t_first_send) }));
+  }
+
+  /** The words of a call in order: what the person said (null for a line nobody prompted) and what Covered said. */
+  callWords(sandboxId: string, callId: string): { heard: string | null; spoken: string; at: string }[] {
+    const rows = this.db.prepare("SELECT t.user_text, t.spoken, t.synthetic, t.t_prompt FROM turns t JOIN calls c ON c.id = t.call_id WHERE c.sandbox_id = ? AND t.call_id = ? ORDER BY t.idx").all(sandboxId, callId) as Row[];
+    return rows.map((r) => ({ heard: r.synthetic === 1 ? null : String(r.user_text), spoken: String(r.spoken), at: new Date(Number(r.t_prompt)).toISOString() }));
+  }
+
+  /** The call a judge made to Covered in their own sandbox (Try it by calling in). */
+  inboundCallOf(sandboxId: string): string | null {
+    return (this.db.prepare("SELECT id FROM calls WHERE sandbox_id = ? AND direction = 'inbound' ORDER BY started_at LIMIT 1").get(sandboxId) as { id: string } | undefined)?.id ?? null;
   }
 
   recordToolCall(r: { callId: string; name: string; input: unknown; result: unknown; ok: boolean; durationMs: number; now: Date }): void {

@@ -1,5 +1,5 @@
 import type { TryReceipt } from "../shared/api.js";
-import { foldEvents } from "../shared/board-reducer.js";
+import { bookedOn, coveredBy, foldEvents } from "../shared/board-reducer.js";
 import type { CampaignEvent } from "../shared/events.js";
 import { maskEvent, maskPhonesInText } from "../web/redact.js";
 import type { RunRow } from "./runs-repo.js";
@@ -20,26 +20,36 @@ export function percentiles(values: number[]): TryReceipt["latency"] {
  * A run's receipt (spec §3.5): a fold of the stored events and the stored turn timings, nothing invented. The transcript
  * comes from every stored turn event of Minh's call (the Board keeps only a lane's last three).
  */
-export function buildReceipt(i: { run: RunRow; events: CampaignEvent[]; turns: TurnTiming[]; tz: string }): TryReceipt {
+export function buildReceipt(i: { run: RunRow; events: CampaignEvent[]; turns: TurnTiming[]; tz: string;
+  /** A call-in run: the words of the judge's own call to Covered. */
+  words?: { heard: string | null; spoken: string; at: string }[] }): TryReceipt {
   // Every step's sentence is masked as the demo's events are (a reason is free text that can carry a number).
   const board = foldEvents(i.events.map(maskEvent));
   const minh = board.lanes.find((l) => l.firstName === "Minh")?.attemptId ?? null;
-  const won = board.receipt && minh !== null && board.receipt.attemptId === minh ? board.receipt : null;
+  const callIn = i.run.mode === "call_in";
+  const won = board.receipt && (callIn || (minh !== null && bookedOn(board.receipt, minh))) ? board.receipt : null;
   const transcript: TryReceipt["transcript"] = [];
-  for (const e of i.events) {
+  for (const w of callIn ? i.words ?? [] : []) {
+    if (w.heard?.trim()) transcript.push({ speaker: "person", text: maskPhonesInText(w.heard), at: w.at });
+    if (w.spoken.trim()) transcript.push({ speaker: "agent", text: maskPhonesInText(w.spoken), at: w.at });
+  }
+  if (!callIn) for (const e of i.events) {
     if (e.type === "attempt.turn" && minh !== null && e.attemptId === minh) transcript.push({ speaker: e.speaker, text: maskPhonesInText(e.text), at: e.at });
   }
   const timed = i.turns.flatMap((t) => (t.tFirstSend === null ? [] : [t.tFirstSend - t.tPrompt]));
   return {
     runId: i.run.id,
-    mode: i.run.mode === "phone" ? "phone" : "text", // a call-in run has no receipt (try-routes answers 404)
+    mode: i.run.mode,
     campaignId: i.run.campaignId,
     status: board.status,
     startedAt: i.run.createdAt,
     endedAt: i.run.endedAt,
     endReason: i.run.endReason,
     steps: board.timeline.map((t) => ({ eventId: t.eventId, at: t.at, text: t.text })),
-    booking: won ? { result: "won", firstName: won.firstName } : null,
+    booking: won ? {
+      result: "won", firstName: coveredBy(won),
+      ...(won.parts ? { parts: won.parts.map((p) => ({ firstName: p.firstName, startAt: p.startAt, endAt: p.endAt })) } : {}),
+    } : null,
     latency: percentiles(timed),
     transcript,
     tz: i.tz,

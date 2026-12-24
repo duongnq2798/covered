@@ -35,7 +35,7 @@ A phone line for home-care agencies. When a caregiver calls in sick, Covered pho
 
 1. **It takes the call.** Covered answers, says it is an AI, and asks which shift.
 2. **It picks who to call.** Everyone is checked against your rules (credentials, the client's language, overtime, quiet hours) and ranked by drive time. Anyone who needs your OK first is held, not called.
-3. **It calls three people at once.** The first person who says yes is booked; only one booking can ever win.
+3. **It calls three people at once.** The first person who says yes is booked; only one booking can ever win. If nobody can do the whole shift, it puts part offers together: two people whose hours cover it are booked in one step, and if there is a gap Covered asks, on the call, for the missing hours. Agencies that want to approve every booking get the two offers side by side instead.
 4. **It closes the loop.** The family hears who is coming, the sick caregiver hears the shift is covered, and every other call ends politely.
 5. **It leaves a receipt.** Every step, every word, every time and every cent is written down, and the Board, the replay and the receipt all read that one record.
 
@@ -50,9 +50,9 @@ A phone line for home-care agencies. When a caregiver calls in sick, Covered pho
 Open **[Take the call yourself](https://77-216-230-5.sslip.io/try)** and press Start.
 
 1. Lan, a caregiver, calls in sick. Her call-out starts the run.
-2. Covered calls three caregivers at once. **You are Minh.** Rosa (played by AI) says no, and Grace's voicemail picks up.
+2. Covered calls three caregivers at once. **You are Minh.** Rosa (a scripted caregiver) can only do the first half of the shift, and Grace's voicemail picks up.
 3. Answer Minh's phone and type as you like: ask where the shift is, offer to come late, say yes or no.
-4. Say yes and the real booking runs: the Board snaps to "Covered", and only then does Covered tell you the client's address. Say no and watch Covered move on and escalate to the scheduler.
+4. Say yes and the real booking runs: the Board snaps to "Covered", and only then does Covered tell you the client's address. Offer only part of the shift, and Covered checks it against Rosa's hours: if the two cover the whole shift, you are both booked; if they leave a gap, it asks you for the missing hours. Say no and watch Covered pass it to the scheduler.
 5. You get a receipt: the steps in order, the conversation, and the reply times measured in your run.
 
 **Phone mode: call Covered.** On the Try page choose **Call Covered**: it shows the number to call (Covered's own Twilio number, read from `TWILIO_PHONE_NUMBER`).
@@ -60,10 +60,10 @@ Open **[Take the call yourself](https://77-216-230-5.sslip.io/try)** and press S
 1. Call that number from your phone. Covered answers, says it is an AI, and asks for the access code the team gives out.
 2. Enter the code on your keypad and press #, or say it. You get three tries.
 3. You are **Lan**, a caregiver, and you are sick. Tell Covered you can't make your shift, and say yes when it checks which one.
-4. Covered calls Minh, Rosa and Grace at once. All three are played by AI on a simulated phone, so no other phone rings: Rosa says no, Grace's voicemail picks up, Minh says yes and is booked through the real booking.
-5. Stay on the line: Covered tells you who is covering, then hangs up. It never calls you back and sends no texts.
+4. Covered calls Minh, Rosa and Grace at once. All three follow a script on a simulated phone, so no other phone rings; the negotiation and the booking are the real ones. Rosa can only do the first half, Grace's voicemail picks up, and Minh offers the last hour until Covered asks for the rest of the shift.
+5. Stay on the line: Covered tells you who is covering which hours, reads you a six-digit receipt code, then hangs up. Type the code on the Try page to open the receipt of your call. It never calls you back and sends no texts.
 
-Covered never stores your number, only a keyed hash of it for the limits: 2 runs per number a day and one at a time, 10 phone runs a day in all, 5 wrong codes per number a day, and the same 5-minute and spend limits as any run. A call-in run has no Board link or receipt: what happened is what you hear on the call.
+Covered never stores your number, only a keyed hash of it for the limits: 2 runs per number a day and one at a time, 10 phone runs a day in all, 5 wrong codes per number a day, and the same 5-minute and spend limits as any run. A call-in run has no live Board; its receipt opens with the code read out at the end of the call.
 
 Why you call Covered and not the reverse: the Twilio account behind this demo was registered outside the US, and Twilio refuses its calls to +1 numbers (error 21216). Calls *to* it work. Covered can still call your phone, as Minh, in a country outside +1 that `TRY_PHONE_COUNTRIES` allows; the Try page offers **Call my phone** only then.
 
@@ -160,6 +160,8 @@ Until answering-machine detection says a person picked up (or gives no verdict i
 
 ## What is real today
 
+Covered is not the first product to phone caregivers with AI: Phoebe, Zingage, Caribou and HHAeXchange's CareMatch, among others, sell shift filling to home-care agencies. What this entry adds is a part-shift negotiation by voice, a record of every decision that anyone can read back, code you can run, and a demo you can call without a sales meeting.
+
 Covered is a hackathon entry on one server, with no customers yet. Every screen that shows a simulated run says "Simulated run".
 
 | Date | What happened | Build |
@@ -177,7 +179,7 @@ These are enforced in code and tests, not only in copy:
 - **Nothing says booked or covered before the record does.** Every number on screen comes from data, and what a caller said is shown only through one component that never treats it as markup.
 - **The bill is bounded.** Every round of calls is priced before it is dialed (see the limits below).
 
-Checks: `npm test` (vitest, about 1,890 tests), `npm run typecheck`, and after `npm run build`: `npm run e2e` (Playwright with axe, zoom to 200 %, reduced motion, keyboard, no JavaScript), `npm run lhci` (Lighthouse) and `npm run web:size` (JS budgets). CI runs all of them on every push.
+Checks: `npm test` (vitest, about 1,950 tests), `npm run typecheck`, and after `npm run build`: `npm run e2e` (Playwright with axe, zoom to 200 %, reduced motion, keyboard, no JavaScript), `npm run lhci` (Lighthouse) and `npm run web:size` (JS budgets). CI runs all of them on every push.
 
 ## Running it for real
 
@@ -205,6 +207,7 @@ Run the offline proof before any real outbound call: `npx vitest run test/integr
 | `TRY_MESSAGES_PER_RUN` | 20 | Messages a visitor may type in one run |
 | `TRY_RUN_LLM_CAP_USD` | 0.75 | Claude spend after which a run stops taking messages; a phone run ends there, its live call's cost included |
 | `TRY_PHONE_ACCESS_CODE` | unset | Phone mode's access code, at least 12 characters. Phone mode (calling in, and Call my phone) is on only when this is set and `TELEPHONY=twilio`. On a call it is entered on the keypad (letters on their phone keys, then #) or said; a code of digits only is the easiest to give |
+| `TRY_PHONE_KEYPAD_CODE` | unset | A second code of 8 to 12 digits, short enough to press on a phone. It works beside the access code and does not turn phone mode on by itself |
 | `TRY_PHONE_COUNTRIES` | US,CA | Countries Call my phone may call; keep it the same as Twilio's Geo Permissions. +1 countries are never offered on the Try page (Twilio error 21216 on this account) |
 | `TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY` | 5 | Wrong access codes one address, or one calling number, may try per day |
 | `TRY_PHONE_CALLS_PER_NUMBER_PER_DAY` | 2 | Phone runs one number may make or get per day, and never two at once |

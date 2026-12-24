@@ -6,7 +6,7 @@ import { openDb } from "../../src/domain/db.js";
 import { ScriptLlm, type ScriptStep } from "../../src/llm/script.js";
 import { createLogger } from "../../src/observability/log.js";
 import { FakeTwilioRest } from "../../src/telephony/fake-twilio-rest.js";
-import { CALL_IN_ROLE } from "../../src/tryit/call-in.js";
+import { CALL_IN_HOLD, CALL_IN_ROLE } from "../../src/tryit/call-in.js";
 import { RelayClient } from "../support/relay-client.js";
 import { greetingPlays, paramOf, unxml } from "../support/relay-helpers.js";
 import { liveTestConfig, signedPost } from "../support/twilio-driver.js";
@@ -44,7 +44,7 @@ describe("Try it by calling in", () => {
     ];
   }
 
-  async function start(env: Record<string, string> = {}, script?: (shiftId: () => string) => ScriptStep[]) {
+  async function start(env: Record<string, string> = {}, script?: (shiftId: () => string) => ScriptStep[], silenceMs = 60_000) {
     vi.useFakeTimers({ toFake: ["Date"], now: NOW, shouldAdvanceTime: true });
     const rest = new FakeTwilioRest();
     const clock = new ManualClock(NOW);
@@ -53,7 +53,7 @@ describe("Try it by calling in", () => {
     const live = await buildLive(liveTestConfig({ TRY_PHONE_ACCESS_CODE: CODE, DEMO_CALLER_PHONE: "+15550002222", ...env }), {
       db, rest, clock, llm: new ScriptLlm([]), log, startWaitMs: 50,
       llmFor: (role) => new ScriptLlm(role === "callout" ? (script ?? calloutScript)(() => shift.id) : []),
-      relayTiming: { msPerChar: 1, maxEndDelayMs: 200, maxCloseMs: 200, silenceMs: 60_000 },
+      relayTiming: { msPerChar: 1, maxEndDelayMs: 200, maxCloseMs: 200, silenceMs },
     });
     await live.app.listen({ port: 0, host: "127.0.0.1" });
     const port = (live.app.server.address() as AddressInfo).port;
@@ -157,6 +157,7 @@ describe("Try it by calling in", () => {
       expect(res.statusCode).toBe(200);
       expect(said(res.body)).toBe(CALL_IN_ROLE);
       expect(unxml(res.body)).toContain('welcomeGreeting="Hi Lan, it\'s Covered');
+      expect(res.body).toContain('hints="Lan,Covered,Mrs. Alvarez');
       const callId = paramOf(res.body, "callId");
       const run = db.prepare("SELECT id, sandbox_id AS sandboxId, mode, campaign_id AS campaignId, phone_hash AS phoneHash FROM runs").get() as { id: string; sandboxId: string; mode: string; campaignId: string; phoneHash: string };
       expect(run.mode).toBe("call_in");
@@ -172,19 +173,29 @@ describe("Try it by calling in", () => {
       const campaignId = (db.prepare("SELECT campaign_id AS c FROM runs").get() as { c: string }).c;
       expect(campaignId).not.toBe("");
 
-      // The race plays out on the judge sandbox's fake phone: Rosa declines, Grace's voicemail, Minh (AI) says yes.
-      for (let i = 0; i < 40 && !relay.texts().includes("is covering"); i++) {
+      // It plays out on the judge sandbox's fake phone: Rosa can do the first half, Grace's voicemail picks up, and Minh can
+      // only do the last hour until Covered asks for the hours Rosa leaves open.
+      for (let i = 0; i < 60 && !relay.texts().includes("is covering"); i++) {
         await clock.advance(1000);
         await live.coordinator.idle();
         await new Promise((r) => setTimeout(r, 5));
       }
       await relay.waitFor(() => relay.ended() !== null);
-      expect(relay.texts()).toMatch(/Minh is covering .* You're all set\. That's the end of this demo\./);
+      expect(relay.texts()).toMatch(/Rosa is covering .* from .*, then Minh until .* You're all set\. That's the end of this demo\./);
+      // The receipt: no text is ever sent, so its code is said twice on the call.
+      const codes = [...relay.texts().matchAll(/\d(?:, (?:then )?\d){5}/g)].map((m) => m[0].replace(/\D/g, ""));
+      expect(codes).toHaveLength(2);
+      expect(codes[0]).toBe(codes[1]);
       expect(relay.ended()?.reason).toBe("try_done");
 
       const board = live.coordinator.board(campaignId);
       expect(board.status).toBe("FILLED");
       expect(board.lanes.find((l) => l.firstName === "Minh")?.playedByAi).toBe(true);
+      const [first, second] = board.receipt!.parts!;
+      expect([first!.firstName, first!.startAt, second!.firstName, second!.endAt]).toEqual(["Rosa", board.shift!.startAt, "Minh", board.shift!.endAt]);
+      expect(first!.endAt).toBe(second!.startAt);
+      const minhLane = live.coordinator.board(campaignId).lanes.find((l) => l.firstName === "Minh")!;
+      expect(minhLane.tools.map((t) => [t.name, t.summary])).toEqual([["offer_partial", "needs_other_hours"], ["offer_partial", "won"]]);
       expect(rest.created).toEqual([]); // nobody, the judge included, gets an outbound call
       expect(db.prepare("SELECT COUNT(*) AS n FROM followups WHERE sandbox_id = ?").get(run.sandboxId)).toEqual({ n: 0 });
 
@@ -206,8 +217,46 @@ describe("Try it by calling in", () => {
         await new Promise((r) => setTimeout(r, 5));
       }
       expect(endReason()).toBe("finished");
-      // No web surface: a call-in run's id answers 404 everywhere.
+      // The code opens the receipt and nothing else: the run has no live page.
+      const found = await live.app.inject({ method: "POST", url: "/api/try/receipt-code", payload: { code: `${codes[0]!.slice(0, 3)} ${codes[0]!.slice(3)}` } });
+      expect([found.statusCode, found.json()]).toEqual([200, { runId: run.id }]);
+      const receipt = (await live.app.inject({ url: `/api/try/runs/${run.id}/receipt` })).json();
+      expect(receipt).toMatchObject({ mode: "call_in", status: "FILLED", booking: { result: "won", firstName: "Rosa and Minh", parts: [{ firstName: "Rosa" }, { firstName: "Minh" }] } });
+      const words = receipt.transcript.map((t: { speaker: string; text: string }) => `${t.speaker}: ${t.text}`);
+      expect(words).toContain("person: Hi, it's Lan. I'm sick and can't make my shift today.");
+      expect(words.at(-1)).toMatch(/^agent: Rosa is covering .*, then Minh until /);
+      expect(JSON.stringify(receipt)).not.toContain(codes[0]!);
+      expect(JSON.stringify(receipt)).not.toMatch(/then \d, \d, \d/);
+      expect(receipt.latency.turns).toBeGreaterThan(0);
+      expect((await live.app.inject({ url: `/api/try/runs/${run.id}` })).json().clientName).toBe("Mrs. Alvarez");
       expect((await live.app.inject({ url: `/api/try/runs/${run.id}/status` })).statusCode).toBe(404);
+      expect((await live.app.inject({ url: `/api/try/runs/${run.id}/stream` })).statusCode).toBe(404);
+      expect((await live.app.inject({ method: "POST", url: `/api/try/runs/${run.id}/say`, payload: { text: "hi" } })).statusCode).toBe(404);
+    } finally { await live.stop(); }
+  });
+
+  it("the short keypad code works beside the old access code, pressed or said; a wrong one does not", async () => {
+    const { live } = await start({ TRY_PHONE_KEYPAD_CODE: "48210937" });
+    try {
+      expect(said((await answer(live, sid(), { Digits: "48210938" }, 1, "+12015550124")).body)).toMatch(/^That code isn't right\./);
+      for (const [given, from] of [[{ Digits: "48210937" }, "+12015550125"], [{ SpeechResult: "four eight two one, zero nine three seven" }, "+12015550126"], [{ Digits: KEYS }, "+12015550127"]] as const) {
+        expect(said((await answer(live, sid(), given, 1, from)).body)).toBe(CALL_IN_ROLE);
+      }
+    } finally { await live.stop(); }
+  });
+
+  it("a judge told to stay on the line and quiet during a long search is kept company, not hung up on", async () => {
+    const { live, db, port, shift } = await start({}, undefined, 100);
+    try {
+      const callSid = sid();
+      const xml = (await answer(live, callSid, { Digits: KEYS })).body;
+      shift.id = `${(db.prepare("SELECT id FROM runs").get() as { id: string }).id.slice(0, 8)}_sh_lan_1`;
+      const relay = await RelayClient.open(port, { callSid, customParameters: { callId: paramOf(xml, "callId"), role: "callout" } });
+      relay.say("Hi, it's Lan. I'm sick and can't make my shift today.");
+      await relay.waitFor(() => relay.texts().split(CALL_IN_HOLD).length > 4); // the search's own clock stands still
+      expect(relay.texts()).not.toContain("Still here.");
+      expect(relay.ended()).toBeNull();
+      relay.hangUp();
     } finally { await live.stop(); }
   });
 
@@ -260,6 +309,40 @@ describe("Try it by calling in", () => {
       expect(relay.texts()).toContain("This demo has reached its spending limit, so I'm ending the call. Goodbye.");
       expect(db.prepare("SELECT end_reason AS r FROM runs").get()).toEqual({ r: "spend_cap" });
       relay.hangUp();
+    } finally { await live.stop(); }
+  });
+
+  it("a call-in is priced as an incoming call, whatever an outgoing minute costs: it is not cut at two minutes", async () => {
+    const { live, clock, db } = await start({ TWILIO_PRICE_PER_MIN_USD: "0.265" });
+    try {
+      await answer(live, sid(), { Digits: KEYS });
+      const sandboxId = (db.prepare("SELECT sandbox_id AS s FROM runs").get() as { s: string }).s;
+      await clock.advance(4.5 * 60_000);
+      live.runs.checkSpend(sandboxId);
+      expect(db.prepare("SELECT end_reason AS r FROM runs").get()).toEqual({ r: null });
+    } finally { await live.stop(); }
+  });
+
+  it("a wrong receipt code says so, and past the day's tries for an address even the right one waits", async () => {
+    const { live, db } = await start({ TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY: "2" });
+    try {
+      await answer(live, sid(), { Digits: KEYS });
+      const right = (db.prepare("SELECT receipt_code AS c FROM runs").get() as { c: string }).c;
+      expect(right).toMatch(/^\d{6}$/);
+      const wrong = right === "000000" ? "000001" : "000000";
+      const look = (code: unknown, ip = "1.1.1.1") => live.app.inject({ method: "POST", url: "/api/try/receipt-code", payload: { code }, remoteAddress: ip });
+      for (const bad of ["", "12", 7, null]) expect((await look(bad)).statusCode).toBe(404); // not a code at all: never counted
+      const first = await look(wrong);
+      expect([first.statusCode, first.json()]).toEqual([404, { error: "bad_receipt_code", message: expect.any(String) }]);
+      expect((await look(right)).statusCode).toBe(200);
+      expect((await look(wrong)).statusCode).toBe(404);
+      const late = await look(right);
+      expect([late.statusCode, late.json().error]).toEqual([429, "receipt_code_tries"]);
+      expect((await look(right, "2.2.2.2")).statusCode).toBe(200);
+      // Wrong receipt codes never use up the access code's tries.
+      const text = await live.runs.create("1.1.1.1");
+      expect(text.ok).toBe(true);
+      if (text.ok) expect(live.runs.find(text.runId)!.receiptCode).toBeNull();
     } finally { await live.stop(); }
   });
 

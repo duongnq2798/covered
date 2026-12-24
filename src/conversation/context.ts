@@ -11,7 +11,7 @@ export function buildCalloutContext(i: { agencyName: string; now: Date; tz: stri
     lines.push("Caller: unknown number. Ask for their first name. You cannot look up or change shifts for unknown callers; offer to leave a note for the office.");
     return lines.join("\n");
   }
-  lines.push(`Caller: ${i.caller.firstName} (${i.caller.kind}).`);
+  lines.push(`Caller: ${i.caller.firstName} (${i.caller.kind}), known by their phone number.`);
   if (i.shifts.length === 0) {
     lines.push("The caller has no shifts in the next 36 hours.");
   } else {
@@ -22,6 +22,11 @@ export function buildCalloutContext(i: { agencyName: string; now: Date; tz: stri
     }
   }
   return lines.join("\n");
+}
+
+/** Names a known caller is likely to say, for the speech recognition: their own and their clients'. */
+export function calloutHints(caller: Person | null, shifts: readonly ShiftView[]): string[] {
+  return caller ? [caller.firstName, "Covered", ...shifts.map((s) => s.clientName)] : [];
 }
 
 export function calloutGreeting(agencyName: string, caller: Person | null, lang: CallLang = "en"): string {

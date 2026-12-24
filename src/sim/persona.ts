@@ -7,8 +7,8 @@ import type { FakeScript } from "../telephony/fake-dialer.js";
 export type PersonaGoal =
   | { kind: "accept" }
   | { kind: "decline"; reason: string; availabilityChange?: AvailabilityChange }
-  /** `say` is how they put it ("9 to noon"); startAt/endAt are the ISO times recorded. */
-  | { kind: "partial"; startAt: string; endAt: string; say: string }
+  /** `say` is how they put it ("9 to noon"); startAt/endAt are the ISO times recorded. `flexible`: asked for other hours, they agree. */
+  | { kind: "partial"; startAt: string; endAt: string; say: string; flexible?: boolean }
   | { kind: "opt_out" }
   | { kind: "voicemail" }
   | { kind: "no_answer" };
@@ -38,7 +38,7 @@ export class ScriptedPersona implements Persona {
         const why = this.goal.reason.trim();
         return why ? `Sorry, I can't. ${why[0]!.toUpperCase()}${why.slice(1)}.` : "Sorry, I can't.";
       }
-      case "partial": return `I can only do ${this.goal.say}.`;
+      case "partial": return `I can only do ${this.goal.say}${this.goal.say.endsWith(".") ? "" : "."}`;
       case "opt_out": return "Please stop calling me about shifts.";
       default: return "";
     }

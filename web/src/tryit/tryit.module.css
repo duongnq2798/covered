@@ -486,6 +486,15 @@
   border-radius: var(--radius-chip);
   background: var(--sunken);
 }
+.receiptCode {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.receiptCode .input { max-width: 12rem; font-variant-numeric: tabular-nums; }
+.receiptCode p { margin: 0; }
 .callNumber {
   margin: 0;
   font-size: var(--step-title);

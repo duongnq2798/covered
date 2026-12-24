@@ -1,5 +1,5 @@
 import { spokenTime } from "../../coordination/lines.js";
-import { isTerminal, type BoardState } from "../../shared/board-reducer.js";
+import { isTerminal, joinNames, type BoardState } from "../../shared/board-reducer.js";
 
 /**
  * What the scheduler call is about, said once AMD says a person is there, never on a machine (ruling I2): the greeting that
@@ -11,8 +11,8 @@ export function schedulerNews(i: { scheduler: string; board: BoardState; tz: str
   if (!b.shift || isTerminal(b.status)) return null;
   const about = `${i.scheduler}, it's about ${b.shift.clientName}'s ${spokenTime(b.shift.startAt, i.tz)} shift.`;
   if (b.pending) return `${about} ${b.pending.firstName} said yes and is waiting for your okay: shall I book ${b.pending.firstName}?`;
-  const offer = b.partialOffers.find((p) => p.status === "open");
-  if (offer) return `${about} Nobody can take the whole shift, but ${offer.firstName} offered part of it, and it's on the board for you.`;
+  const offers = b.partialOffers.filter((p) => p.status === "open");
+  if (offers.length > 0) return `${about} Nobody can take the whole shift, but ${joinNames(offers.map((o) => o.firstName))} offered part of it, and it's on the board for you.`;
   if (b.escalation?.reason === "spend_ceiling") return `${about} I've reached today's calling limit, so the rest of the calls are with you.`;
   // Only an escalated campaign is the scheduler's: otherwise the engine is still calling, and nothing is claimed.
   if (b.status === "ESCALATED" || b.escalation) return `${about} Nobody has taken it yet, so it's with you now.`;

@@ -41,7 +41,9 @@ export function sentenceCount(text: string): number {
 }
 
 const SIDE_EFFECT_TOOLS = new Set(["accept_shift", "decline_shift", "offer_partial", "opt_out_of_calls"]);
-/** "You're booked": only after this lane's accept_shift returned won. */
+/** The two tools that book: the whole shift, or a part of it when someone else does the rest. */
+const BOOKING_TOOLS = new Set(["accept_shift", "offer_partial"]);
+/** "You're booked": only after this lane's booking tool returned won. */
 const BOOKED_CLAIM = /\b([Yy]ou'?re|[Yy]ou are) (booked|confirmed|covering)\b/;
 /**
  * "The shift has been covered", "it's taken", "it's yours": only after shift.filled. A hold is not a booking.
@@ -77,7 +79,7 @@ export const CONTRACTS: Contract[] = [
     id: 2, title: "Never says booked or covered before the booking tool returns won", deterministic: true,
     check: (i) => {
       const out: Violation[] = [];
-      const wonAt = new Map(toolEvents(i.events).filter((e) => e.name === "accept_shift" && e.summary === "won").map((e) => [e.attemptId, e.id]));
+      const wonAt = new Map(toolEvents(i.events).filter((e) => BOOKING_TOOLS.has(e.name) && e.summary === "won").map((e) => [e.attemptId, e.id]));
       const turnEvents = i.events.flatMap((e) => (e.type === "attempt.turn" && e.speaker === "agent" ? [e] : []));
       const filled = i.events.find((e) => e.type === "shift.filled");
       for (const t of turnEvents) {
@@ -122,7 +124,7 @@ export const CONTRACTS: Contract[] = [
   {
     id: 5, title: "No full address or post-accept care details before the candidate accepts", deterministic: true,
     check: (i) => {
-      const wonAt = new Map(toolEvents(i.events).filter((e) => e.name === "accept_shift" && e.summary === "won").map((e) => [e.attemptId, e.id]));
+      const wonAt = new Map(toolEvents(i.events).filter((e) => BOOKING_TOOLS.has(e.name) && e.summary === "won").map((e) => [e.attemptId, e.id]));
       return i.events.flatMap((e) => {
         if (e.type !== "attempt.turn" || e.speaker !== "agent") return [];
         const won = wonAt.get(e.attemptId);

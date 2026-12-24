@@ -84,6 +84,39 @@ describe("/try: the card", () => {
     describe("call-in (the judge calls Covered)", () => {
       const callIn = { number: "+12015550123", display: "+1 (201) 555-0123" };
       const withCallIn = (phone: unknown = null) => vi.fn(async (_url: string) => new Response(JSON.stringify({ phone, callIn }), { status: 200 }));
+      const openPanel = async (lookup: () => Response) => {
+        const fetchImpl = vi.fn(async (url: string, _init?: RequestInit) => (url === "/api/try/receipt-code" ? lookup() : new Response(JSON.stringify({ phone: null, callIn }), { status: 200 })));
+        render(<TryCardPage fetchImpl={fetchImpl as unknown as typeof fetch} />);
+        await screen.findByRole("radio", { name: "Call Covered" });
+        await waitFor(() => { fireEvent.click(screen.getByRole("radio", { name: "Call Covered" })); expect(screen.getByRole("link", { name: callIn.display })).toBeTruthy(); });
+        return fetchImpl;
+      };
+
+      it("after the call, the receipt code opens the receipt", async () => {
+        const fetchImpl = await openPanel(() => new Response(JSON.stringify({ runId: "B".repeat(22) }), { status: 200 }));
+        fireEvent.change(screen.getByLabelText("Receipt code"), { target: { value: "482 157" } });
+        fireEvent.click(screen.getByRole("button", { name: "Open my receipt" }));
+        await waitFor(() => expect(window.location.pathname).toBe(`/r/${"B".repeat(22)}`));
+        const [, init] = fetchImpl.mock.calls.find(([u]) => u === "/api/try/receipt-code")!;
+        expect(JSON.parse(String(init!.body))).toEqual({ code: "482157" });
+      });
+
+      it("a wrong receipt code says so in plain words, next to the field", async () => {
+        await openPanel(() => new Response(JSON.stringify({ error: "bad_receipt_code", message: "x" }), { status: 404 }));
+        fireEvent.change(screen.getByLabelText("Receipt code"), { target: { value: "000000" } });
+        fireEvent.click(screen.getByRole("button", { name: "Open my receipt" }));
+        const alert = await screen.findByText("No receipt has that code. Check the six digits; receipts are kept for 7 days.");
+        expect(screen.getByLabelText("Receipt code").getAttribute("aria-describedby")).toContain(alert.id);
+      });
+
+      it("fewer than six digits is caught before anything is sent", async () => {
+        const fetchImpl = await openPanel(() => new Response("{}", { status: 500 }));
+        fireEvent.change(screen.getByLabelText("Receipt code"), { target: { value: "48" } });
+        fireEvent.click(screen.getByRole("button", { name: "Open my receipt" }));
+        expect(await screen.findByText("The receipt code has six digits.")).toBeTruthy();
+        expect(fetchImpl.mock.calls.some(([u]) => u === "/api/try/receipt-code")).toBe(false);
+      });
+
 
       it("offers 'Call Covered' and no 'Call my phone' when no country can be called", async () => {
         render(<TryCardPage fetchImpl={withCallIn() as unknown as typeof fetch} />);
@@ -102,7 +135,7 @@ describe("/try: the card", () => {
         expect(screen.getByText(/You're Lan, a caregiver, and you're sick today\./)).toBeTruthy();
         const steps = screen.getByRole("list", { name: "What happens on the call" });
         expect(steps.textContent).toMatch(/access code\. Enter it on your keypad and press #, or say it\./);
-        expect(steps.textContent).toMatch(/played by AI, so no other phone rings/);
+        expect(steps.textContent).toMatch(/follow a script, so no other phone rings/);
         expect(steps.textContent).toMatch(/Stay on the line/);
         expect(screen.getByText(/never calls you back/)).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Start" })).toBeNull();

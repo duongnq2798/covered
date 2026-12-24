@@ -6,7 +6,7 @@ import { Repo } from "../../src/domain/repo.js";
 import { SpendGovernor } from "../../src/ops/spend.js";
 
 const NOW = new Date("2026-12-10T10:02:00Z");
-const prices = { twilioPerMinUsd: 0.084, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 };
+const prices = { twilioPerMinUsd: 0.084, twilioInPerMinUsd: 0.0785, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 };
 
 function gov(ceiling = 5, cap = 1) {
   const db = openDb(":memory:");
@@ -20,9 +20,10 @@ describe("SpendGovernor", () => {
     const { g } = gov();
     expect(g.recordCall({ sandboxId: "demo", campaignId: "c1", durationSec: 61, answered: true })).toBeCloseTo(2 * 0.084 + 0.0075);
     expect(g.recordCall({ sandboxId: "demo", campaignId: "c1", durationSec: 0, answered: false })).toBe(0);
+    expect(g.recordCall({ sandboxId: "demo", campaignId: null, durationSec: 61, answered: false, inbound: true })).toBeCloseTo(2 * 0.0785);
     expect(g.recordLlm({ sandboxId: "demo", campaignId: "c1", inputTokens: 10_000, outputTokens: 1_000 })).toBeCloseTo(0.04 + 0.02);
     expect(g.today()).toMatchObject({ day: "2026-12-10", ceilingUsd: 5 });
-    expect(g.today().totalUsd).toBeCloseTo(0.1755 + 0.06);
+    expect(g.today().totalUsd).toBeCloseTo(0.1755 + 0.157 + 0.06);
   });
   it("refuses a wave that would pass the daily ceiling or the campaign cap", () => {
     const { g } = gov(0.5, 0.3);

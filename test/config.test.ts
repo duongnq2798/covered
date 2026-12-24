@@ -137,4 +137,14 @@ describe("TRY_PHONE_* settings", () => {
     expect(message).toMatch(/TRY_PHONE_ACCESS_CODE/);
     expect(message).not.toContain("shortcode1");
   });
+  it("the keypad code is 8 to 12 digits, nothing else, and the error never echoes it", () => {
+    expect(loadConfig({}).TRY_PHONE_KEYPAD_CODE).toBeUndefined();
+    expect(loadConfig({ TRY_PHONE_KEYPAD_CODE: "48210937" }).TRY_PHONE_KEYPAD_CODE).toBe("48210937");
+    for (const bad of ["4821093", "4821-0937", "48210937abc"]) {
+      let message = "";
+      try { loadConfig({ TRY_PHONE_KEYPAD_CODE: bad }); } catch (e) { message = String(e); }
+      expect(message).toMatch(/TRY_PHONE_KEYPAD_CODE/);
+      expect(message).not.toContain(bad);
+    }
+  });
 });

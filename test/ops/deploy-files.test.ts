@@ -41,7 +41,7 @@ describe("container image", () => {
   it("builds on Node 24 and starts the compiled server with the database on the volume", () => {
     const docker = read("Dockerfile");
     expect(docker).toMatch(/^FROM node:24-bookworm-slim AS build$/m);
-    expect(docker).toContain("RUN npm run build && npm prune --omit=dev");
+    expect(docker).toContain("RUN npm ci --omit=dev");
     expect(docker).toContain("ENV COVERED_GIT_SHA=${GIT_SHA}");
     expect(docker).toContain("DB_PATH=/data/covered.db");
     expect(docker).toContain('CMD ["node", "dist/src/main.js"]');

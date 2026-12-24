@@ -20,7 +20,7 @@ async function rig() {
   const dialer = new TwilioDialer({ rest, from: config.TWILIO_PHONE_NUMBER, baseUrl: config.baseUrl, maxLegs: 6, log });
   const coord = new CampaignCoordinator({ db: h.db, events: h.events, dialer, clock: h.clock, tz: TZ });
   const repo = new Repo(h.db);
-  const spend = new SpendGovernor({ repo, clock: h.clock, prices: { twilioPerMinUsd: 0.084, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
+  const spend = new SpendGovernor({ repo, clock: h.clock, prices: { twilioPerMinUsd: 0.084, twilioInPerMinUsd: 0.0785, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
   const app = Fastify();
   await app.register(formbody);
   registerTwilioCallbacks(app, { config, repo, dialer, spend, now: () => h.clock.now() });

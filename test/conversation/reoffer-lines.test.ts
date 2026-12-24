@@ -25,10 +25,11 @@ describe("the re-offer call", () => {
   });
 
   it("tells the agent this is a second call, so it does not pitch the shift as new", () => {
-    const facts = candidateContext({ firstName: "Rosa", client: "Mrs. Alvarez", when: "today at 8 a.m.", until: "12 p.m.", length: "4 hours", reasons: [], scheduler: "Dana", reoffer: true });
+    const facts = candidateContext({ firstName: "Rosa", client: "Mrs. Alvarez", when: "today at 8 a.m.", until: "12 p.m.", length: "4 hours", hours: "2026-12-10T08:00:00-05:00 to 2026-12-10T12:00:00-05:00", reasons: [], scheduler: "Dana", reoffer: true });
     expect(facts).toMatch(/second call/i);
     expect(facts).toMatch(/said yes/i);
-    expect(candidateContext({ firstName: "Rosa", client: "Mrs. Alvarez", when: "today at 8 a.m.", until: "12 p.m.", length: "4 hours", reasons: [], scheduler: "Dana" })).not.toMatch(/second call/i);
+    expect(facts).toContain("2026-12-10T08:00:00-05:00 to 2026-12-10T12:00:00-05:00"); // offer_partial takes times: the date and offset must be known
+    expect(candidateContext({ firstName: "Rosa", client: "Mrs. Alvarez", when: "today at 8 a.m.", until: "12 p.m.", length: "4 hours", hours: "2026-12-10T08:00:00-05:00 to 2026-12-10T12:00:00-05:00", reasons: [], scheduler: "Dana" })).not.toMatch(/second call/i);
   });
 
   async function reofferLane() {
@@ -53,7 +54,7 @@ describe("the re-offer call", () => {
 
   it("the SIM stand-in opens with the re-offer line", async () => {
     const { h, id, lane } = await reofferLane();
-    const registry = new ToolRegistry(candidateTools({ actions: h.coord }));
+    const registry = new ToolRegistry(candidateTools({ tz: "America/New_York", actions: h.coord }));
     const sim = new SimLane({
       lane: { attemptId: lane.attemptId, campaignId: id, sandboxId: "demo", caregiverId: lane.caregiverId, firstName: lane.firstName, by: "human", playedByAi: true },
       persona: new ScriptedPersona("Rosa", { kind: "decline", reason: "made other plans" }),

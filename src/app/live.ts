@@ -125,7 +125,15 @@ export async function buildLive(config: Config, o: LiveOptions = {}): Promise<Li
     onPhoneLegRefused: (attemptId, error) => runsRepo.noteDialError(attemptId, error),
   });
   // Try it by calling in (2026-12-18): what the coordinator tells the caller is said on the judge's own call.
-  const desk = new CallInDesk({ events, board: (id) => coordinator.board(id), onError });
+  const desk = new CallInDesk({
+    events, board: (id) => coordinator.board(id), onError,
+    receiptCode: (sandboxId) => runsRepo.findBySandbox(sandboxId)?.receiptCode ?? null,
+    onClosing: (sandboxId, spoken) => {
+      const callId = repo.inboundCallOf(sandboxId);
+      const t = Date.now();
+      if (callId) repo.recordTurn(callId, { userText: "", spoken, interrupted: false, synthetic: true, tPrompt: t, tFirstDelta: null, tFirstSend: t, tDone: t, toolMs: {} });
+    },
+  });
 
   let td: TwilioDialer | null = null;
   if (config.telephony === "twilio") {

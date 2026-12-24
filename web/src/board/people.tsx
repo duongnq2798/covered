@@ -1,4 +1,4 @@
-import { isTerminal, LIVE_LANE_STATES, type BoardState, type Lane } from "@shared/board-reducer";
+import { bookedOn, isTerminal, LIVE_LANE_STATES, type BoardState, type Lane } from "@shared/board-reducer";
 import { useRef } from "react";
 import { Avatar } from "../ui/avatar";
 import { CrossfadeWord } from "../ui/crossfade-word";
@@ -27,8 +27,8 @@ export function peopleHeading(b: BoardState): string {
 /** Winner first once the shift is covered (the moment of covering, Task 11); otherwise wave, then rank. */
 export function orderLanes(b: BoardState): Lane[] {
   const byRank = [...b.lanes].sort((a, c) => a.wave - c.wave || a.rank - c.rank);
-  const won = b.status === "FILLED" ? b.receipt?.attemptId : null;
-  return won ? [...byRank.filter((l) => l.attemptId === won), ...byRank.filter((l) => l.attemptId !== won)] : byRank;
+  const receipt = b.status === "FILLED" ? b.receipt : null;
+  return [...byRank.filter((l) => bookedOn(receipt, l.attemptId)), ...byRank.filter((l) => !bookedOn(receipt, l.attemptId))];
 }
 
 /**
@@ -66,7 +66,7 @@ export function People({ board, source, snapping }: { board: BoardState; source:
                       {/* plainReason cleans; cleaning again would fold its no-break spaces. */}
                       {reason ? <bdi>{keepNumberWithUnit(plainReason(reason))}</bdi> : why}
                       {(reason || why) && source === "sim" && l.playedByAi ? " · " : null}
-                      {source === "sim" && l.playedByAi ? "Played by AI" : null}
+                      {source === "sim" && l.playedByAi ? "Simulated" : null}
                     </span>
                   ) : null}
                 </span>

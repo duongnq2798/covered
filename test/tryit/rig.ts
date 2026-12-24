@@ -58,7 +58,7 @@ export function tryRig(env: Partial<Record<keyof Config, string | number>> = {},
   const lanesRef: { current: JudgeLanes | null } = { current: null };
   // eslint-disable-next-line prefer-const
   let coord: CampaignCoordinator;
-  const registry = new ToolRegistry(candidateTools({ actions: { accept: (i) => coord.accept(i), decline: (i) => coord.decline(i), partial: (i) => coord.partial(i), optOut: (i) => coord.optOut(i) } }));
+  const registry = new ToolRegistry(candidateTools({ tz: "America/New_York", actions: { accept: (i) => coord.accept(i), decline: (i) => coord.decline(i), partial: (i) => coord.partial(i), optOut: (i) => coord.optOut(i) } }));
   const onError = vi.fn();
   coord = new CampaignCoordinator({
     db, events, dialer, clock, tz: config.AGENCY_TZ, sourceFor: () => "sim",

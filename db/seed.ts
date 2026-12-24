@@ -130,6 +130,7 @@ export const SANDBOX_TABLE_DELETES = [
   "DELETE FROM proposed_rules WHERE sandbox_id = ?",
   "DELETE FROM rules WHERE sandbox_id = ?",
   "DELETE FROM rule_versions WHERE sandbox_id = ?",
+  "DELETE FROM shift_parts WHERE campaign_id IN (SELECT id FROM campaigns WHERE sandbox_id = ?)",
   "DELETE FROM partial_offers WHERE campaign_id IN (SELECT id FROM campaigns WHERE sandbox_id = ?)",
   "DELETE FROM attempts WHERE campaign_id IN (SELECT id FROM campaigns WHERE sandbox_id = ?)",
   "DELETE FROM campaigns WHERE sandbox_id = ?",

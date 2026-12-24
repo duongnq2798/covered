@@ -10,6 +10,7 @@ import s from "./board.module.css";
 import { RosterStrip } from "./roster-strip";
 import { escalationLines } from "./words";
 import { SYSTEM_CANCEL_SHIFT_ENDED } from "@shared/events";
+import { bookedNames } from "./booking-facts";
 
 const DAY = new Map<string, Intl.DateTimeFormat>();
 /** "Thu" in the shift's own zone. */
@@ -33,7 +34,7 @@ export function shiftStatusLine(b: BoardState): string {
     case "PENDING_APPROVAL": return b.pending ? `Waiting for you to confirm ${cleanUntrusted(b.pending.firstName, 40)}` : "Waiting for you to confirm";
     case "PARTIAL_PENDING": return "Part of the shift is offered; you decide";
     // "Covered" only with the receipt (the booking row); a status alone never claims it.
-    case "FILLED": return b.receipt ? `Covered by ${cleanUntrusted(b.receipt.firstName, 40)}` : "Booking in progress";
+    case "FILLED": return b.receipt ? `Covered by ${bookedNames(b.receipt)}` : "Booking in progress";
     case "ESCALATED": return b.escalation ? escalationLines(b, b.escalation.reason).headline : "Needs you";
     case "HANDED_OFF": return "Handed to a person";
     // Covered stopping the calls itself (a Try it run's limit, a restart) is not a call-out called off (ruling R23).

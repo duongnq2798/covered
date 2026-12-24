@@ -83,10 +83,92 @@ describe("closeWith (Review Focus 3)", () => {
     const b = rig();
     await vi.advanceTimersByTimeAsync(1);
     b.ctl().closeWith("y".repeat(400), "lost_race");
-    await vi.advanceTimersByTimeAsync(7999);
+    await vi.advanceTimersByTimeAsync(24_999);
     expect(ends(b.socket)).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(ends(b.socket)).toHaveLength(1);
+  });
+
+  it("waits for what was already sent to be heard before the closing line: Twilio plays it all, in order", async () => {
+    vi.useFakeTimers();
+    const said = "Okay, I'm calling Minh, Rosa and Grace now. Stay on the line: I'll tell you who takes it."; // 90 characters, about 5.9 s of speech
+    const a = rig([{ text: [said] }]);
+    await vi.advanceTimersByTimeAsync(1);
+    a.socket.frame({ type: "prompt", voicePrompt: "yes", last: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    const line = "Minh is covering Mrs. Alvarez at 7 AM. Goodbye.";
+    a.ctl().closeWith(line, "try_done");
+    await vi.advanceTimersByTimeAsync(line.length * 70 + 600 + 4000);
+    expect(ends(a.socket)).toHaveLength(0); // the old wait would have cut the outcome off here
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(ends(a.socket)).toHaveLength(1);
+  });
+
+  it("does not wait for speech the caller cut off", async () => {
+    vi.useFakeTimers();
+    const a = rig([{ text: ["x".repeat(300)] }]);
+    await vi.advanceTimersByTimeAsync(1);
+    a.socket.frame({ type: "prompt", voicePrompt: "yes", last: true });
+    await vi.advanceTimersByTimeAsync(100);
+    a.socket.frame({ type: "interrupt", utteranceUntilInterrupt: "x", durationUntilInterruptMs: 100 });
+    a.ctl().closeWith("Goodbye.", "try_done");
+    await vi.advanceTimersByTimeAsync("Goodbye.".length * 70 + 600 + 10);
+    expect(ends(a.socket)).toHaveLength(1);
+  });
+
+  // The owner's call, 2026-12-22: Covered asked "are you still with me?", the outcome and the receipt code were sent behind it,
+  // the caller answered "Yes", and Twilio dropped everything still queued. The code was never heard.
+  it("a caller who talks over the line before it still hears the closing line, which cannot be interrupted", async () => {
+    vi.useFakeTimers();
+    const said = "Lan, are you still with me? I'm still reaching out to Minh, Grace and Rosa. Please stay on the line."; // about 6.5 s
+    const a = rig([{ text: [said] }]);
+    const closings = () => a.socket.sent.filter((m) => m.type === "text" && String(m.token).includes("The code is"));
+    await vi.advanceTimersByTimeAsync(1);
+    a.socket.frame({ type: "prompt", voicePrompt: "ok", last: true });
+    await vi.advanceTimersByTimeAsync(100);
+    const line = "Rosa is covering. The code is 1, 2, 3, 4, 5, 6. Goodbye.";
+    a.ctl().closeWith(line, "try_done");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(closings()).toEqual([]); // nothing is queued behind a line the caller can still cut off
+    a.socket.frame({ type: "interrupt", utteranceUntilInterrupt: said.slice(0, 64), durationUntilInterruptMs: 3000 });
+    a.socket.frame({ type: "prompt", voicePrompt: "Yes.", last: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(closings()).toEqual([{ type: "text", token: ` ${line}`, last: true, interruptible: false }]);
+    a.socket.frame({ type: "prompt", voicePrompt: "Okay.", last: true });
+    await vi.advanceTimersByTimeAsync(line.length * 70);
+    expect(ends(a.socket)).toHaveLength(0); // digits read one by one take longer than letters
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(closings()).toHaveLength(1);
+    expect(ends(a.socket)).toHaveLength(1);
+  });
+
+  it("a long line before it does not eat into the closing line's own time", async () => {
+    vi.useFakeTimers();
+    const a = rig([{ text: ["x".repeat(150)] }]); // about 9.8 s
+    await vi.advanceTimersByTimeAsync(1);
+    a.socket.frame({ type: "prompt", voicePrompt: "ok", last: true });
+    await vi.advanceTimersByTimeAsync(10);
+    a.ctl().closeWith("y".repeat(300), "try_done"); // 21.6 s
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(ends(a.socket)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(ends(a.socket)).toHaveLength(1);
+  });
+
+  it("a caller told to stay on the line is kept company, never asked if they are there and never hung up on", async () => {
+    vi.useFakeTimers();
+    const a = rig([{ text: ["Stay on the line."] }]);
+    await vi.advanceTimersByTimeAsync(1);
+    a.ctl().holdWith!("Still calling. Please stay on the line.");
+    a.socket.frame({ type: "prompt", voicePrompt: "yes", last: true });
+    await vi.advanceTimersByTimeAsync(45_000);
+    const texts = a.socket.sent.filter((m) => m.type === "text").map((m) => String(m.token)).filter(Boolean);
+    expect(texts.filter((t) => t === "Still calling. Please stay on the line.").length).toBeGreaterThanOrEqual(3);
+    expect(new Set(texts)).toEqual(new Set(["Stay on the line.", "Still calling. Please stay on the line."]));
+    expect(ends(a.socket)).toHaveLength(0);
+    a.ctl().closeWith("Rosa has it.", "try_done");
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(ends(a.socket)).toHaveLength(1);
   });
 
   it("a second closeWith speaks nothing more", async () => {

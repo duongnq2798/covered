@@ -27,8 +27,8 @@ describe("eval runner (spec §9.2)", () => {
     expect(stored).toMatchObject({ pass: s.pass, fail: 0, notRun: NEEDS_MODEL_SCENARIOS.length, uncheckedCommitments: [7, 8] });
   }, 120_000);
 
-  it("has 27 deterministic scenarios, including the deadline escalation, the needs-approval hold and the late call-out", () => {
-    expect(CAMPAIGN_SCENARIOS).toHaveLength(27);
+  it("has 30 deterministic scenarios, including the deadline escalation, the needs-approval hold and the late call-out", () => {
+    expect(CAMPAIGN_SCENARIOS).toHaveLength(30);
     const ids = CAMPAIGN_SCENARIOS.map((s) => s.id);
     expect(ids).toContain("late-callout");
     expect(ids).toContain("escalation-deadline");

@@ -14,7 +14,7 @@ describe("coachLine", () => {
   it.each([
     ["ringing", ringing, null],
     ["after the offer", offered, "Ask where it is, or say you can only come at 9 a.m."],
-    ["after a partial offer", partial, "Covered checks the rules before it agrees to part of a shift."],
+    ["after a partial offer", partial, "Covered looks for someone to do the rest of the shift."],
     ["after won", won, "That booking is real in this run: watch the Board."],
     ["after a decline", declined, "Watch Covered move on to the next people."],
     ["a missed call", missed, null],

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "../config.js";
 import type { EventStore } from "../coordination/events.js";
 import type { Repo } from "../domain/repo.js";
-import type { ApiError, TryErrorBody, TryOptions, TryRefusalBody, TryRefusalReason, TryRunCreated, TryRunStatus } from "../shared/api.js";
+import type { ApiError, TryErrorBody, TryOptions, TryReceiptFound, TryRefusalBody, TryRefusalReason, TryRunCreated, TryRunStatus } from "../shared/api.js";
 import { foldEvents } from "../shared/board-reducer.js";
 import { RUN_ID } from "../shared/routes.js";
 import type { JudgeLanes } from "../tryit/judge-lanes.js";
@@ -53,6 +53,10 @@ const SAY_WORDS: Record<keyof typeof SAY_STATUS, string> = {
   not_open: "Answer the call first.", ended: "This run has ended.", spend_cap: "This run has reached its spending limit.",
 };
 const ANSWER_WORDS = { not_ringing: "Nobody is ringing right now.", already_answered: "The call was already answered." };
+const RECEIPT_CODE_WORDS = {
+  bad_receipt_code: "No receipt has that code. Check the six digits; receipts are kept for 7 days.",
+  receipt_code_tries: "Too many wrong receipt codes today. Try again tomorrow.",
+} as const;
 const KEY_NEEDED: TryErrorBody = { error: "key_required", message: "This run's key is missing or wrong." };
 
 export interface TryRouteDeps {
@@ -66,9 +70,11 @@ export interface TryRouteDeps {
  * is the write one. An unknown, malformed and purged id answer the same 404 on every route.
  */
 export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): void {
-  // A call-in run (the judge called Covered) has no web link: its id is never given out, and every route answers 404.
+  const readable = (id: unknown): RunRow | null => (typeof id === "string" && RUN_ID.test(id) ? deps.runsRepo.find(id) : null);
+  // A call-in run (the judge called Covered) has a receipt and its summary, opened with the code said on the call. It is played
+  // on the phone only, so its live page, stream and write routes answer 404.
   const known = (id: unknown): RunRow | null => {
-    const run = typeof id === "string" && RUN_ID.test(id) ? deps.runsRepo.find(id) : null;
+    const run = readable(id);
     return run && run.mode !== "call_in" ? run : null;
   };
   const missing = (reply: FastifyReply) => reply.code(404).send(runNotFound());
@@ -99,8 +105,14 @@ export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): voi
     return { phone: countries.length > 0 ? { countries } : null, callIn: callInNumber(deps.config) } satisfies TryOptions;
   });
 
+  app.post("/api/try/receipt-code", async (req, reply) => {
+    const r = deps.runs.receiptRun(req.ip, (req.body as { code?: unknown } | null)?.code);
+    if (r.ok) return { runId: r.runId } satisfies TryReceiptFound;
+    return reply.code(r.reason === "receipt_code_tries" ? 429 : 404).send({ error: r.reason, message: RECEIPT_CODE_WORDS[r.reason] } satisfies TryErrorBody);
+  });
+
   app.get("/api/try/runs/:id", async (req, reply) => {
-    const run = known(idOf(req));
+    const run = readable(idOf(req));
     const summary = run ? summarize(foldEvents(deps.events.forCampaign(run.campaignId))) : null;
     return summary ?? missing(reply);
   });
@@ -116,11 +128,14 @@ export function registerTryRoutes(app: FastifyInstance, deps: TryRouteDeps): voi
   });
 
   app.get("/api/try/runs/:id/receipt", async (req, reply) => {
-    const run = known(idOf(req));
+    const run = readable(idOf(req));
     if (!run) return missing(reply);
-    const minh = deps.runs.minhAttempt(run);
-    const callId = minh ? deps.repo.callIdForAttempt(minh) : null;
-    return buildReceipt({ run, events: deps.events.forCampaign(run.campaignId), turns: callId ? deps.repo.turnTimings(callId) : [], tz: deps.tz });
+    const minh = run.mode === "call_in" ? null : deps.runs.minhAttempt(run);
+    const callId = run.mode === "call_in" ? deps.repo.inboundCallOf(run.sandboxId) : minh ? deps.repo.callIdForAttempt(minh) : null;
+    return buildReceipt({
+      run, events: deps.events.forCampaign(run.campaignId), turns: callId ? deps.repo.turnTimings(callId) : [], tz: deps.tz,
+      words: run.mode === "call_in" && callId ? deps.repo.callWords(run.sandboxId, callId) : undefined,
+    });
   });
 
   app.post("/api/try/runs/:id/answer", async (req, reply) => {

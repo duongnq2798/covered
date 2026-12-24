@@ -100,7 +100,7 @@ export const TERMS_SECTIONS: readonly DocSection[] = [
     body: (
       <>
         <p>Covered is an entry in the Twilio Voice AI Hackathon, run on one server. It has no customers yet. It is a working demonstration, not a service with a contract, uptime or support behind it.</p>
-        <p>The run on the home page is simulated: the caregivers are scripted AI personas, the clients and shifts are made up, and no phone rang. The two real calls shown separately were made to the team's own phones.</p>
+        <p>The run on the home page is simulated: the caregivers follow a script, the clients and shifts are made up, and no phone rang. The two real calls shown separately were made to the team's own phones.</p>
       </>
     ),
   },

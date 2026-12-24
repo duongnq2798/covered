@@ -182,7 +182,7 @@ describe("GET /relay websocket", () => {
   });
 
   it("meters an inbound call-out once, when the relay socket closes", async () => {
-    const spend = new SpendGovernor({ repo, clock: { now: () => new Date() } as never, prices: { twilioPerMinUsd: 0.084, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
+    const spend = new SpendGovernor({ repo, clock: { now: () => new Date() } as never, prices: { twilioPerMinUsd: 0.084, twilioInPerMinUsd: 0.0785, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
     const config = loadConfig({ PUBLIC_BASE_URL: BASE, TWILIO_AUTH_TOKEN: TOKEN });
     const app = await buildServer({ config, repo, llm: new FakeLlm([{ text: ["ok"] }]), log: createLogger("silent"), spend });
     await app.listen({ port: 0, host: "127.0.0.1" });
@@ -197,17 +197,17 @@ describe("GET /relay websocket", () => {
       await new Promise((r) => setTimeout(r, 50));
       ws.close();
       await expect.poll(() => repo.callEndReason(callId)).toBe("caller_hangup");
-      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.084); // 90 s: two started minutes, no AMD for an inbound call
+      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.0785); // 90 s: two started minutes, no AMD for an inbound call
       // The action callback arriving later ends nothing and meters nothing more.
       await app.inject(signedPost(`/relay/ended?callId=${callId}`, { CallSid: "CA-meter", SessionStatus: "completed" }));
-      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.084);
+      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.0785);
     } finally {
       await app.close();
     }
   });
 
   it("meters an inbound call-out once when /relay/ended arrives before the socket closes", async () => {
-    const spend = new SpendGovernor({ repo, clock: { now: () => new Date() } as never, prices: { twilioPerMinUsd: 0.084, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
+    const spend = new SpendGovernor({ repo, clock: { now: () => new Date() } as never, prices: { twilioPerMinUsd: 0.084, twilioInPerMinUsd: 0.0785, amdPerCallUsd: 0.0075, llmInPerMTokUsd: 4, llmOutPerMTokUsd: 20 }, dailyCeilingUsd: 5, campaignCapUsd: 1 });
     const config = loadConfig({ PUBLIC_BASE_URL: BASE, TWILIO_AUTH_TOKEN: TOKEN });
     const app = await buildServer({ config, repo, llm: new FakeLlm([{ text: ["ok"] }]), log: createLogger("silent"), spend });
     await app.listen({ port: 0, host: "127.0.0.1" });
@@ -223,12 +223,12 @@ describe("GET /relay websocket", () => {
       // Twilio does not order the action callback against the socket close: here the callback wins.
       await app.inject(signedPost(`/relay/ended?callId=${callId}`, { CallSid: "CA-meter2", SessionStatus: "completed" }));
       expect(repo.callEndReason(callId)).toBe("completed");
-      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.084);
+      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.0785);
       ws.close();
       await new Promise((r) => setTimeout(r, 100));
-      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.084); // the close that follows meters nothing more
+      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.0785); // the close that follows meters nothing more
       await app.inject(signedPost(`/relay/ended?callId=${callId}`, { CallSid: "CA-meter2", SessionStatus: "completed" }));
-      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.084); // nor does a replayed callback
+      expect(spend.today().twilioUsd).toBeCloseTo(2 * 0.0785); // nor does a replayed callback
     } finally {
       await app.close();
     }

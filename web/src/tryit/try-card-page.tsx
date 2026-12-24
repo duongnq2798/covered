@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useDocumentTitle } from "../lib/use-document-title";
 import { PageFrame } from "../ui/page-frame";
 import { PillButton, PillLink } from "../ui/pill";
+import { ReceiptCode } from "./receipt-code";
 import { startRun } from "./start-run";
 import s from "./tryit.module.css";
 import {
@@ -97,6 +98,7 @@ export function TryCardPage({ fetchImpl = defaultFetch }: { fetchImpl?: typeof f
               <ol className={s.callSteps} aria-label={CALL_IN_STEPS_LABEL}>
                 {CALL_IN_STEPS.map((step) => <li key={step}>{step}</li>)}
               </ol>
+              <ReceiptCode fetchImpl={fetchImpl} />
             </div>
           ) : null}
           {phone ? (

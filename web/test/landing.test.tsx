@@ -288,7 +288,7 @@ describe("LandingSections: the receipt redesign", () => {
   it.each([["sim"], ["live"]] as const)("words a %s run as what it is, everywhere, and never the other", (source) => {
     const { container } = render(<LandingSections run={altered((events) => events, { source, label: source === "sim" ? demoRun.label : "Recorded run" })} />);
     const list = limits().textContent!;
-    const saysSim = list.includes("The run on this page is simulated: the caregivers are scripted AI personas and no phone rang.");
+    const saysSim = list.includes("The run on this page is simulated: the caregivers follow a script and no phone rang.");
     const saysReal = list.includes("The run on this page is a recording of real calls.");
     expect([saysSim, saysReal]).toEqual([source === "sim", source === "live"]);
     const labels = [...container.querySelectorAll("[data-source]")];

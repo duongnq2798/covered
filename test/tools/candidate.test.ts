@@ -11,7 +11,7 @@ async function rig(o: { rules?: Rule[] } = {}) {
   const id = h.callout();
   await h.coord.start(id);
   await h.clock.advance(3500);
-  const registry = new ToolRegistry(candidateTools({ actions: h.coord }));
+  const registry = new ToolRegistry(candidateTools({ tz: "America/New_York", actions: h.coord }));
   const repo = new Repo(h.db);
   const ctx = (personId: string, firstName: string): ToolContext => ({
     sandboxId: "demo", callId: `call_${personId}`, role: "candidate", personId, attemptId: h.attemptOf(id, firstName),
@@ -125,7 +125,7 @@ describe("candidate tools", () => {
     expect(await registry.execute("offer_partial", { start: "2026-12-10T12:00:00Z", end: "2026-12-10T15:00:00Z" }, ctx("cg_rosa", "Rosa")))
       .toMatchObject({ ok: false, error: "outside_shift", say: "That's outside this shift's hours." });
     expect(await registry.execute("offer_partial", { start: "2026-12-10T09:00:00-05:00", end: "2026-12-10T12:00:00-05:00" }, ctx("cg_rosa", "Rosa")))
-      .toMatchObject({ ok: true, say: "Thanks. I'll pass that to Dana in case nobody can do the whole shift." });
+      .toMatchObject({ ok: true, say: "Thanks, I've noted that. If someone else can do the rest, I'll call you back to confirm." });
     expect(h.coord.board(id).partialOffers.map((o) => [o.startAt, o.endAt])).toEqual([["2026-12-10T14:00:00.000Z", "2026-12-10T17:00:00.000Z"]]);
   });
 
@@ -211,7 +211,7 @@ describe("candidate tools", () => {
       it(`${out.kind} -> ${result}`, async () => {
         const { ctx } = await rig();
         const actions: CandidateActions = { accept: async () => out, decline: vi.fn(), partial: vi.fn(), optOut: vi.fn() };
-        const reg = new ToolRegistry(candidateTools({ actions }));
+        const reg = new ToolRegistry(candidateTools({ tz: "America/New_York", actions }));
         const r = await reg.execute("accept_shift", {}, ctx("cg_minh", "Minh"));
         expect(r).toMatchObject({ ok: true, data: { result }, say });
       });
@@ -220,7 +220,7 @@ describe("candidate tools", () => {
     const declineOf = (d: DeclineResult) => async () => {
       const { ctx } = await rig();
       const actions: CandidateActions = { accept: vi.fn(), decline: async () => d, partial: vi.fn(), optOut: vi.fn() };
-      return new ToolRegistry(candidateTools({ actions })).execute("decline_shift", { reason: null, availability_change: null }, ctx("cg_minh", "Minh"));
+      return new ToolRegistry(candidateTools({ tz: "America/New_York", actions })).execute("decline_shift", { reason: null, availability_change: null }, ctx("cg_minh", "Minh"));
     };
     it("decline of a booked caregiver is refused: already_booked, never declined:true", async () => {
       expect(await declineOf({ result: "already_booked", recorded: false, laneState: "won", proposalId: null })()).toEqual({
@@ -241,7 +241,7 @@ describe("candidate tools", () => {
     it("a decline whose availability change was invalid does not claim it was passed on", async () => {
       const { ctx } = await rig();
       const actions: CandidateActions = { accept: vi.fn(), decline: async () => ({ result: "declined", recorded: true, laneState: "talking", proposalId: null }), partial: vi.fn(), optOut: vi.fn() };
-      const reg = new ToolRegistry(candidateTools({ actions }));
+      const reg = new ToolRegistry(candidateTools({ tz: "America/New_York", actions }));
       const r = await reg.execute("decline_shift", { reason: null, availability_change: { unavailable_windows: [{ start: "06:00", end: "12:00" }], until: null } }, ctx("cg_minh", "Minh"));
       expect(r).toEqual({ ok: true, data: { declined: true, suggested_rule: false }, say: "No problem, thanks for letting me know." });
     });
@@ -249,7 +249,7 @@ describe("candidate tools", () => {
     it("a thrown coordinator error surfaces as internal_error, never as success", async () => {
       const { ctx } = await rig();
       const actions: CandidateActions = { accept: async () => { throw new Error("db down"); }, decline: vi.fn(), partial: vi.fn(), optOut: vi.fn() };
-      const reg = new ToolRegistry(candidateTools({ actions }));
+      const reg = new ToolRegistry(candidateTools({ tz: "America/New_York", actions }));
       expect(await reg.execute("accept_shift", {}, ctx("cg_minh", "Minh"))).toMatchObject({ ok: false, error: "internal_error" });
     });
   });

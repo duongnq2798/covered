@@ -13,6 +13,17 @@ const spanish = new Set(SEED_CAREGIVERS.filter((c) => c[4].includes("es")).map((
 const AFTER_QUIET = "2026-12-10T12:02:00Z";
 const dialed = (r: SimResult) => r.events.flatMap((e) => (e.type === "attempt.dialing" ? [e.caregiverId] : []));
 
+/** Part of the demo shift (8 a.m. to noon in New York), in whole hours. */
+const part = (from: number, to: number) => {
+  const iso = (h: number) => `2026-12-10T${String(h).padStart(2, "0")}:00:00-05:00`;
+  return { kind: "partial" as const, startAt: iso(from), endAt: iso(to), say: `${from} to ${to}` };
+};
+/** Who was booked for which UTC hours. */
+const splitOf = (r: SimResult, expected: string): string[] => {
+  const got = (r.board.receipt?.parts ?? []).map((p) => `${p.firstName} ${p.startAt.slice(11, 13)}-${p.endAt.slice(11, 13)}`).join(", ");
+  return got === expected ? [] : [`split "${got}", expected "${expected}"`];
+};
+
 /** Deterministic campaign scenarios: scripted personas, fake dialer, manual clock (spec §9.2). */
 export const CAMPAIGN_SCENARIOS: Scenario[] = [
   defineScenario({
@@ -103,6 +114,21 @@ export const CAMPAIGN_SCENARIOS: Scenario[] = [
       ringMs: { cg_grace: 2000, cg_rosa: 8000 },
     },
     expect: { status: "FILLED", filledBy: "Rosa", partialOffers: 1, lanes: { Grace: "partial", Rosa: "won" } },
+  }),
+  defineScenario({
+    id: "split-shift", title: "Two part offers that meet: both are booked, each for their own hours", tags: ["partial", "booking"], kind: "sim",
+    setup: { goals: { cg_rosa: part(8, 10), cg_minh: part(10, 12) }, ringMs: { cg_rosa: 2000, cg_minh: 8000 }, followupPreference: "callback" },
+    expect: { status: "FILLED", filledBy: "Rosa", partialOffers: 2, lanes: { Rosa: "won", Minh: "won" }, followups: ["replacement", "family", "callback"], check: (r) => splitOf(r, "Rosa 13-15, Minh 15-17") },
+  }),
+  defineScenario({
+    id: "split-negotiated", title: "A gap between two part offers: Covered asks for the missing hours and books both", tags: ["partial", "booking"], kind: "sim",
+    setup: { goals: { cg_rosa: part(8, 10), cg_minh: { ...part(11, 12), flexible: true } }, ringMs: { cg_rosa: 2000, cg_minh: 8000 } },
+    expect: { status: "FILLED", filledBy: "Rosa", partialOffers: 3, lanes: { Rosa: "won", Minh: "won" }, check: (r) => splitOf(r, "Rosa 13-15, Minh 15-17") },
+  }),
+  defineScenario({
+    id: "split-refused", title: "A gap nobody will close: both offers go to the scheduler, nothing is booked", tags: ["partial"], kind: "sim",
+    setup: { goals: { cg_rosa: part(8, 10), cg_minh: part(11, 12) }, ringMs: { cg_rosa: 2000, cg_minh: 8000 } },
+    expect: { status: "PARTIAL_PENDING", filledBy: null, partialOffers: 2, lanes: { Rosa: "partial", Minh: "partial" }, followups: [] },
   }),
   defineScenario({
     id: "opt-out", title: "A caregiver asks to stop calls: recorded, confirmed first", tags: ["opt-out"], kind: "sim",

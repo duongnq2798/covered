@@ -4,6 +4,7 @@ import { Glyph } from "../ui/glyph";
 import { cleanUntrusted } from "../ui/untrusted-text";
 import { ROSTER_LOOK, ROSTER_STATES, rosterGeometry, rosterLabel, rosterState, type RosterState } from "./roster";
 import s from "./roster-strip.module.css";
+import { bookedNames } from "./booking-facts";
 
 const TONE: Partial<Record<RosterState, string>> = { covered: "covered", open: "open", dialing: "open", partial: "open", escalated: "escalated" };
 
@@ -17,8 +18,8 @@ export function RosterStrip({ board, compact = false, word = true }: { board: Bo
   const state = rosterState(board);
   const look = ROSTER_LOOK[state];
   const live = board.lanes.filter((l) => LIVE_LANE_STATES.includes(l.state)).length;
-  const raw = state === "covered" ? board.receipt?.firstName : state === "dialing" ? `Calling ${live}` : board.shift?.clientName;
-  const inBlock = raw === undefined ? undefined : cleanUntrusted(raw, 60);
+  const raw = state === "covered" ? board.receipt && bookedNames(board.receipt) : state === "dialing" ? `Calling ${live}` : board.shift?.clientName;
+  const inBlock = raw ? cleanUntrusted(raw, state === "covered" ? 85 : 60) : undefined;
   return (
     <figure className={cx(s.strip, compact && s.compact, !word && s.bare)} role="img" aria-label={rosterLabel(board)} data-snap-target="roster">
       <div className={s.track} aria-hidden="true">

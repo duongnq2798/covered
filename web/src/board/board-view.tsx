@@ -13,11 +13,12 @@ import { ShiftCard } from "./shift-card";
 import { TechnicalDetails } from "./technical-details";
 import { Timeline } from "./timeline";
 import { WhyPanel } from "./why-panel";
+import { bookedNames } from "./booking-facts";
 
 /** One sentence per status for the polite live region: it changes only when the status does, so it never chatters. */
 export function statusSentence(b: BoardState): string {
   const word = CAMPAIGN_STATUS[b.status].word;
-  if (b.status === "FILLED" && b.receipt && b.shift) return `${word}. ${cleanUntrusted(b.receipt.firstName, 40)} is booked for ${cleanUntrusted(b.shift.clientName, 60)}.`;
+  if (b.status === "FILLED" && b.receipt && b.shift) return `${word}. ${bookedNames(b.receipt)} ${b.receipt.parts ? "are" : "is"} booked for ${cleanUntrusted(b.shift.clientName, 60)}.`;
   if (b.status === "PENDING_APPROVAL" && b.pending) return `${word}. ${cleanUntrusted(b.pending.firstName, 40)} said yes.`;
   return `${word}.`;
 }

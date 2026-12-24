@@ -47,6 +47,26 @@ describe("/r/:runId: the receipt", () => {
     expect(screen.queryByText("You")).toBeNull();
   });
 
+  it("a shared shift: both were booked, each for their hours, by offer_partial", async () => {
+    const at = (h: number) => new Date(Date.parse("2026-12-10T13:00:00.000Z") + h * 3_600_000).toISOString();
+    const booking = { result: "won", firstName: "Rosa and Minh", parts: [{ firstName: "Rosa", startAt: at(0), endAt: at(2) }, { firstName: "Minh", startAt: at(2), endAt: at(4) }] };
+    render(<ReceiptPage runId={RUN} fetchImpl={ok({ ...base, tz: "America/New_York", booking })} />);
+    expect(await screen.findByText("Rosa and Minh were booked, each for part of the shift.")).toBeTruthy();
+    const text = document.body.textContent!.replace(/\u00A0/g, " ");
+    expect(text).toMatch(/Rosa, 8:00 a\.m\.–10:00 a\.m\./);
+    expect(text).toMatch(/Minh, 10:00 a\.m\.–12:00 p\.m\./);
+    expect(text).toContain("offer_partial returned won");
+    expect(text).not.toContain("accept_shift");
+  });
+
+  it("a call-in run: the judge's call was real, they spoke as Lan, and the caregivers were simulated", async () => {
+    render(<ReceiptPage runId={RUN} fetchImpl={ok({ ...base, mode: "call_in" })} />);
+    expect(await screen.findByText("Call-in mode: you called Covered")).toBeTruthy();
+    expect(screen.getByText("Your call was real. Minh, Rosa and Grace were simulated, so no other phone rang.")).toBeTruthy();
+    expect(screen.getByText("You, as Lan")).toBeTruthy();
+    expect(screen.queryByText("Text mode: no phone rang")).toBeNull();
+  });
+
   it("a phone run says Phone mode: Covered called the judge's phone; a text run still says no phone rang", async () => {
     const { unmount } = render(<ReceiptPage runId={RUN} fetchImpl={ok({ ...base, mode: "phone" })} />);
     expect((await screen.findAllByText("Phone mode: Covered called the judge's phone")).length).toBeGreaterThan(0);

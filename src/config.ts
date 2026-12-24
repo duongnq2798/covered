@@ -79,6 +79,8 @@ const Env = z.object({
   TRY_RUN_LLM_CAP_USD: z.coerce.number().min(0).default(0.75),
   // Try it phone mode (spec 2026-12-13 §5, §6): off unless TELEPHONY=twilio and the code is set.
   TRY_PHONE_ACCESS_CODE: z.string().min(12, "TRY_PHONE_ACCESS_CODE must be at least 12 characters").optional(),
+  // A second code of digits only, short enough to press on a phone. Beside the access code, never instead of it.
+  TRY_PHONE_KEYPAD_CODE: z.string().regex(/^\d{8,12}$/, "TRY_PHONE_KEYPAD_CODE must be 8 to 12 digits").optional(),
   TRY_PHONE_COUNTRIES: z.string().default("US,CA")
     .transform((s) => s.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean))
     .refine((list) => list.length > 0 && list.every((c) => isSupportedCountry(c)), { message: "TRY_PHONE_COUNTRIES must be ISO 3166 region codes, e.g. US,CA" }),
@@ -86,9 +88,10 @@ const Env = z.object({
   TRY_PHONE_CALLS_PER_NUMBER_PER_DAY: z.coerce.number().int().min(0).default(2),
   TRY_PHONE_CALLS_PER_DAY: z.coerce.number().int().min(0).default(10),
   // Prices (spec ruling 13), read 2026-12-10. Twilio, https://www.twilio.com/en-us/voice/pricing/us: outbound $0.0140/min
-  // + ConversationRelay $0.07/min = $0.084/min (inbound $0.0085 + $0.07 is lower; the outbound figure is used for both);
+  // + ConversationRelay $0.07/min = $0.084/min ; inbound $0.0085 + $0.07 = $0.0785/min, used for a judge who calls in;
   // AMD $0.0075 per call. Anthropic, https://platform.claude.com/docs/en/about-claude/pricing: Opus 5.5 $4 in / $20 out per MTok.
   TWILIO_PRICE_PER_MIN_USD: z.coerce.number().min(0).default(0.084),
+  TWILIO_INBOUND_PRICE_PER_MIN_USD: z.coerce.number().min(0).default(0.0785),
   TWILIO_AMD_PRICE_USD: z.coerce.number().min(0).default(0.0075),
   LLM_PRICE_IN_PER_MTOK: z.coerce.number().min(0).default(4),
   LLM_PRICE_OUT_PER_MTOK: z.coerce.number().min(0).default(20),

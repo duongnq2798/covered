@@ -116,8 +116,8 @@ const DOCS_SECTIONS: readonly DocSection[] = [
       <>
         <p>Try it runs the same agent, the same tools and the same booking as a phone call. No sign-up.</p>
         <ul>
-          <li><strong>Text mode</strong> works for anyone: you play Minh, one of the three caregivers Covered calls, and type his answers. Every page of the run says no phone rings. At the end you get a receipt you can share: the steps in order, what was said, and the reply times measured in your run.</li>
-          <li><strong>Phone mode</strong>: you call Covered's number from your own phone and play Lan, the caregiver who calls in sick. Covered asks for the access code the team gives out (on the keypad, then #, or said aloud). Then it calls Minh, Rosa and Grace, all played by AI so no other phone rings, books the first yes and tells you on the same call who is covering. It never calls you back.</li>
+          <li><strong>Text mode</strong> works for anyone: you play Minh, one of the three caregivers Covered calls, and type the answers. Every page of the run says no phone rings. At the end you get a receipt you can share: the steps in order, what was said, and the reply times measured in your run.</li>
+          <li><strong>Phone mode</strong>: you call Covered's number from your own phone and play Lan, the caregiver who calls in sick. Covered asks for the access code the team gives out (on the keypad, then #, or said aloud). Then it calls Minh, Rosa and Grace, who follow a script so no other phone rings. Rosa and Minh can each do only part of the shift, so Covered works out who does which hours, books them both and tells you on the same call. It reads you a code that opens your receipt on the Try page, and never calls you back.</li>
           <li>Covered can also call your phone once, as Minh, but not on a US or Canadian number: its Twilio account was registered outside the US, and Twilio refuses its calls to +1 numbers (error 21216). Calls to it are fine.</li>
         </ul>
         <p>See <a href="/privacy">Privacy</a> for what a run keeps.</p>

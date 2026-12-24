@@ -22,7 +22,7 @@ The demo sandbox is synthetic: every person has a fictional `+1555010xxxx` numbe
 | `DEMO_PHONE_SOFIA` | Sofia | The family contact, called once the shift is covered |
 
 - Every boot puts these on the demo sandbox (`db/demo-phones.ts`); an empty setting puts the fictional number back, so the sandbox always matches `.env`. Try it's copies of the agency are never touched.
-- The boot log line "demo people on real phones" lists the names, never a number. Check it with `ssh ledgerline-vps 'cd /srv/covered && docker compose logs app | grep "demo people"'`.
+- The boot log line "demo people on real phones" lists the names, never a number. Check it with `ssh my-vps 'cd /srv/covered && docker compose logs app | grep "demo people"'`.
 - The server refuses to start when two settings share a number, or one is the Twilio number, and names the settings.
 - After editing `.env`, `docker compose up -d` (in `/srv/covered`) recreates the app with the new settings. Only when no campaign is open.
 - Phones outside the US: Twilio must allow calls to that country (Console → Voice → Settings → Geo permissions), and the per-minute price there is higher than US calls. Set `TWILIO_PRICE_PER_MIN_USD` to the real rate for that country, read from Twilio's pricing page, so the spend estimate and the daily ceiling stay honest.
@@ -35,7 +35,7 @@ The demo sandbox is synthetic: every person has a fictional `+1555010xxxx` numbe
 4. `VOICE_MODEL` (default: same as `LLM_MODEL`, which stays `claude-opus-5-5`).
 
 ## Run (after approval)
-1. `ssh ledgerline-vps 'cut -d= -f1 /srv/covered/.env'` shows `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` and `ANTHROPIC_API_KEY` and `SESSION_SECRET` (names only). `SESSION_SECRET` is required: production refuses to start without it (staff sign-in sessions). The owner generates it locally with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and writes it into `/srv/covered/.env` themselves; it is never printed, committed or typed by an agent.
+1. `ssh my-vps 'cut -d= -f1 /srv/covered/.env'` shows `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` and `ANTHROPIC_API_KEY` and `SESSION_SECRET` (names only). `SESSION_SECRET` is required: production refuses to start without it (staff sign-in sessions). The owner generates it locally with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` and writes it into `/srv/covered/.env` themselves; it is never printed, committed or typed by an agent.
 2. Deploy only when no campaign is open: a restart drops calls in progress and the new process cannot hang up the old one's legs. The log line "Covered is listening" shows `telephony: "twilio"`. A missing or unsafe setting stops the boot and names the setting, never its value.
 3. Check that `request.ip` in the request logs is the caller's address, not Caddy's. If it is Caddy's, the proxy hop count is wrong and rate limits must be fixed before going further.
 4. In the Twilio console, the number's Voice webhook is `POST https://<app>/twiml/inbound`.
@@ -51,7 +51,7 @@ The demo sandbox is synthetic: every person has a fictional `+1555010xxxx` numbe
 Nobody can sign in until an agency has its first owner, and only the server can make that person: later invites come from an owner in the app. The owner runs, from their own machine:
 
 ```
-ssh -t ledgerline-vps docker exec -it covered-app node /app/dist/src/staff/cli.js --sandbox demo --name <first name>
+ssh -t my-vps docker exec -it covered-app node /app/dist/src/staff/cli.js --sandbox demo --name <first name>
 ```
 
 - It prints a one-time sign-up link that expires after 24 h. The owner opens it and makes a passkey. The link is a credential: do not paste it into chat, a ticket or a log.

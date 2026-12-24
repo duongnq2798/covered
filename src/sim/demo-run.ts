@@ -24,7 +24,7 @@ export async function recordDemoRun(): Promise<RecordedRun> {
   return {
     format: 1,
     source: "sim",
-    label: "Simulated run: the caregivers are scripted AI personas and no phone rang.",
+    label: "Simulated run: the caregivers follow a script and no phone rang.",
     recordedWith: "npm run web:record-run (the engine's runCampaignSim with scripted personas and a fake dialer)",
     tz: DEMO_RUN_INPUT.tz ?? "America/New_York",
     campaignId: DEMO_RUN_ID,

@@ -7,6 +7,7 @@ import { LaneHub } from "../app/lane-hub.js";
 import type { UsageSink } from "../app/role-kits.js";
 import type { AnsweredLane, CampaignCoordinator } from "../coordination/campaign.js";
 import type { Clock } from "../coordination/clock.js";
+import { spokenTime } from "../coordination/lines.js";
 import type { LlmAdapter } from "../llm/types.js";
 import type { Role } from "../domain/types.js";
 import type { Logger } from "../observability/log.js";
@@ -21,14 +22,17 @@ import { maskPhonesInText } from "../web/redact.js";
 import { RunsRepo } from "./runs-repo.js";
 import { JudgeLanes } from "./judge-lanes.js";
 
-/** A judge run's caregivers, matched by id suffix (a base64url run id can itself contain "_"). Minh is the judge, by hand. */
+/**
+ * A judge run's caregivers, matched by id suffix (a base64url run id can itself contain "_"). Minh is the judge, by hand; in a
+ * call-in run the judge is Lan, and Minh is played too. Rosa can do the first half of the shift, so whoever plays Minh can take
+ * all of it or share it with Rosa; the played Minh can only do the last hour until Covered asks for the hours Rosa leaves open.
+ */
 const JUDGE_MINH = "cg_minh";
-const JUDGE_PLAYED: [suffix: string, goal: PersonaGoal][] = [
-  ["cg_rosa", { kind: "decline", reason: "I can't do mornings now" }],
-  ["cg_grace", { kind: "voicemail" }],
-];
-/** In a call-in run the judge is Lan, so Minh is played by AI too: he says yes, as the recorded run's Minh does. */
-const CALL_IN_MINH: PersonaGoal = { kind: "accept" };
+const JUDGE_ROSA = "cg_rosa";
+const JUDGE_GRACE = "cg_grace";
+const HOUR = 3_600_000;
+/** The played Minh picks up after Rosa has said which hours they can do. */
+const CALL_IN_MINH_RING_MS = 8000;
 
 export interface TryitWiringDeps {
   db: Db; repo: Repo; config: Config; clock: Clock; log: Logger;
@@ -68,17 +72,31 @@ export function createTryitWiring(d: TryitWiringDeps) {
     (db.prepare("SELECT k.sandbox_id FROM attempts a JOIN campaigns k ON k.id = a.campaign_id WHERE a.id = ?").get(attemptId) as { sandbox_id: string } | undefined)?.sandbox_id ?? null;
   const caregiverSandbox = (caregiverId: string) =>
     (db.prepare("SELECT sandbox_id FROM caregivers WHERE id = ?").get(caregiverId) as { sandbox_id: string } | undefined)?.sandbox_id ?? null;
-  /** A judge run's scripted caregivers: Rosa declines, Grace's voicemail picks up, and in a call-in run Minh says yes. */
-  const judgeGoal = (caregiverId: string): PersonaGoal | null => {
-    const played = JUDGE_PLAYED.find(([suffix]) => caregiverId.endsWith(suffix))?.[1] ?? null;
-    if (played || !caregiverId.endsWith(JUDGE_MINH)) return played;
-    const sb = caregiverSandbox(caregiverId);
-    return sb !== null && isCallIn(sb) ? CALL_IN_MINH : null;
+  /** The shift a judge run is about, for the hours its caregivers offer. */
+  const judgeShift = (sandboxId: string): { start: number; end: number } | null => {
+    const r = db.prepare("SELECT s.start_at AS startAt, s.end_at AS endAt FROM campaigns k JOIN shifts s ON s.id = k.shift_id WHERE k.sandbox_id = ? ORDER BY k.created_at DESC LIMIT 1")
+      .get(sandboxId) as { startAt: string; endAt: string } | undefined;
+    return r ? { start: Date.parse(r.startAt), end: Date.parse(r.endAt) } : null;
   };
-  /** The judge's phone: Minh rings until the judge answers by hand (unless he is played); the others as scripted; nobody else answers. */
+  const partGoal = (from: number, to: number, flexible: boolean): PersonaGoal => {
+    const [startAt, endAt] = [new Date(from).toISOString(), new Date(to).toISOString()];
+    return { kind: "partial", startAt, endAt, say: `${spokenTime(startAt, config.AGENCY_TZ)} to ${spokenTime(endAt, config.AGENCY_TZ)}`, flexible };
+  };
+  /** A judge run's scripted caregivers: Rosa offers the first half, Grace's voicemail picks up, and in a call-in run Minh shares the shift. */
+  const judgeGoal = (caregiverId: string): PersonaGoal | null => {
+    if (caregiverId.endsWith(JUDGE_GRACE)) return { kind: "voicemail" };
+    const sb = caregiverSandbox(caregiverId);
+    const shift = sb === null ? null : judgeShift(sb);
+    if (!shift) return null;
+    const half = shift.start + Math.max(1, Math.floor((shift.end - shift.start) / HOUR / 2)) * HOUR;
+    if (caregiverId.endsWith(JUDGE_ROSA)) return half < shift.end ? partGoal(shift.start, half, false) : { kind: "decline", reason: "I can't do mornings now" };
+    if (!caregiverId.endsWith(JUDGE_MINH) || !isCallIn(sb!)) return null;
+    return shift.end - HOUR > half ? partGoal(shift.end - HOUR, shift.end, true) : { kind: "accept" };
+  };
+  /** The judge's phone: Minh rings until the judge answers by hand (unless played); the others as scripted; nobody else answers. */
   const judgeScript = (caregiverId: string): FakeScript => {
     const goal = judgeGoal(caregiverId);
-    return goal ? personaScript(goal) : { kind: "no_answer" };
+    return goal ? personaScript(goal, caregiverId.endsWith(JUDGE_MINH) ? CALL_IN_MINH_RING_MS : undefined) : { kind: "no_answer" };
   };
   /** In a judge run Minh is the judge typing (or talking); everyone else there is played by AI, and in a call-in run Minh too. Null outside judge runs. */
   const judgePlayedByAi = (caregiverId: string): boolean | null => {
@@ -90,7 +108,7 @@ export function createTryitWiring(d: TryitWiringDeps) {
   const judgeHub = new LaneHub({ dialer: { leaveMessage: async () => {}, hangup: async () => {} }, agency: config.AGENCY_NAME, voice: voiceFor("candidate", config), log });
   const lanesRef: { current: JudgeLanes | null } = { current: null };
   // The candidate tools for the AI-played caregivers of a judge run (and the fake mode's personas).
-  const registry = new ToolRegistry(candidateTools({ actions: {
+  const registry = new ToolRegistry(candidateTools({ tz: config.AGENCY_TZ, actions: {
     accept: (i) => d.coordinator().accept(i), decline: (i) => d.coordinator().decline(i), partial: (i) => d.coordinator().partial(i), optOut: (i) => d.coordinator().optOut(i),
   } }));
   /** A scripted persona plays the answered lane (or its voicemail picks up), on the clock and never awaited in a dialer callback. */

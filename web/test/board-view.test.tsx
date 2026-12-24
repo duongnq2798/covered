@@ -68,7 +68,7 @@ describe("Board order and words (spec §3.5)", () => {
     expect(rows[0]!.textContent).toContain("Minh");
     expect(rows[0]!.textContent).toContain("worked with Mrs. Alvarez 6×");
     expect(rows[0]!.textContent).toContain("Covered");
-    expect(rows[0]!.textContent).toContain("Played by AI");
+    expect(rows[0]!.textContent).toContain("Simulated");
     expect(rows[1]!.textContent).toContain("Left a message");
     expect(rows[1]!.querySelector(".voice-human")).toBeNull(); // a voicemail greeting is never quoted as Grace's words
     expect(rows[2]!.textContent).toContain("Couldn't make it");

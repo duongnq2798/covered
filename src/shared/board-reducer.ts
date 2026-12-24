@@ -1,6 +1,6 @@
 import type {
   ApprovalModeName, ApprovalNeededView, CalloutHero, CampaignEvent, CampaignSource, CampaignStatus, CandidateView, EscalationReason,
-  ExcludedView, FilledVia, FollowupKind, ShiftHero,
+  ExcludedView, FilledVia, FollowupKind, ShiftHero, ShiftPart,
 } from "./events.js";
 import { LOST_RACE_REASON } from "./events.js";
 
@@ -51,7 +51,7 @@ export interface Lane {
 }
 
 export interface PendingHold { attemptId: string | null; caregiverId: string; firstName: string; holdUntil: string; onTimeout: "book" | "keep_waiting" }
-/** `superseded`: the shift was filled, so the offer is no longer needed. */
+/** `superseded`: no longer an offer: the shift was filled, or the person changed their hours or their mind. */
 export interface PartialOfferView { offerId: string; attemptId: string; caregiverId: string; firstName: string; startAt: string; endAt: string; status: "open" | "superseded" }
 export interface FollowupView { kind: FollowupKind; to: string; line: string; at: string }
 export interface TimelineEntry { eventId: number; at: string; text: string }
@@ -64,6 +64,8 @@ export interface Receipt {
   via: FilledVia;
   /** From campaign.created to shift.filled. */
   timeToFillMs: number | null;
+  /** Two people share the shift, in time order; caregiverId, firstName and attemptId are then the first one's. */
+  parts?: ShiftPart[];
 }
 
 export interface BoardState {
@@ -150,6 +152,12 @@ export function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+/** Who the shift is booked with: "Minh", or "Rosa and Minh" for a split shift. */
+export const coveredBy = (r: Pick<Receipt, "firstName" | "parts">): string => (r.parts ? joinNames(r.parts.map((p) => p.firstName)) : r.firstName);
+
+/** This call's person is booked (on the whole shift or their part of it). */
+export const bookedOn = (r: Receipt | null, attemptId: string): boolean => !!r && (r.parts ? r.parts.some((p) => p.attemptId === attemptId) : r.attemptId === attemptId);
+
 const ESCALATION_TEXT: Record<EscalationReason, string> = {
   timer: "Needs you: nobody said yes in time.",
   waves_exhausted: "Needs you: everyone who could go was called.",
@@ -200,6 +208,10 @@ const STATUS_EVENTS: readonly CampaignEvent["type"][] = [
   "campaign.created", "campaign.ranked", "campaign.wave_started", "campaign.pending_approval", "campaign.hold_released", "shift.filled", "campaign.escalated",
   "campaign.partial_pending", "campaign.unfilled", "campaign.cancelled", "campaign.handed_off",
 ];
+
+/** One call has one open offer at most: new hours or a "no" end the earlier one. */
+const withdrawn = (offers: PartialOfferView[], attemptId: string): PartialOfferView[] =>
+  offers.map((o) => (o.attemptId === attemptId && o.status === "open" ? { ...o, status: "superseded" as const } : o));
 
 const laneOf = (s: BoardState, attemptId: string | null) => s.lanes.find((l) => l.attemptId === attemptId);
 
@@ -288,6 +300,7 @@ function step(state: BoardState, e: CampaignEvent, own: FoldScratch | null): Boa
       const who = name(e.attemptId);
       const before = laneOf(s, e.attemptId);
       s = { ...s, lanes: mapLane(s, e.attemptId, (l) => ({ ...l, state: OUTCOME_STATE[e.outcome], reason: e.reason })) };
+      if (e.outcome === "declined" || e.outcome === "opted_out") s = { ...s, partialOffers: withdrawn(s.partialOffers, e.attemptId) };
       const why = e.reason ? `: ${e.reason}` : "";
       const winner = s.receipt?.firstName;
       const text: Record<typeof e.outcome, string> = {
@@ -330,7 +343,7 @@ function step(state: BoardState, e: CampaignEvent, own: FoldScratch | null): Boa
       break;
     }
     case "offer.partial":
-      s = { ...s, partialOffers: [...s.partialOffers, { offerId: e.offerId, attemptId: e.attemptId, caregiverId: e.caregiverId, firstName: e.firstName, startAt: e.startAt, endAt: e.endAt, status: "open" }] };
+      s = { ...s, partialOffers: [...withdrawn(s.partialOffers, e.attemptId), { offerId: e.offerId, attemptId: e.attemptId, caregiverId: e.caregiverId, firstName: e.firstName, startAt: e.startAt, endAt: e.endAt, status: "open" }] };
       line(`${e.firstName} can do ${clock(e.startAt, s.tz)}–${clock(e.endAt, s.tz)}`); // its "a.m."/"p.m." ends the sentence: one full stop
       break;
     case "campaign.pending_approval":
@@ -347,12 +360,13 @@ function step(state: BoardState, e: CampaignEvent, own: FoldScratch | null): Boa
       const opened = s.openedAt ? Date.parse(s.openedAt) : null;
       s = {
         ...s, status: setStatus(s, "FILLED"), pending: null, closedAt: e.at,
-        receipt: { bookingId: e.bookingId, caregiverId: e.caregiverId, firstName: e.firstName, attemptId: e.attemptId, bookedAt: e.at, via: e.via, timeToFillMs: opened === null ? null : Date.parse(e.at) - opened },
-        lanes: e.attemptId ? mapLane(s, e.attemptId, (l) => ({ ...l, state: "won" })) : s.lanes,
+        receipt: { bookingId: e.bookingId, caregiverId: e.caregiverId, firstName: e.firstName, attemptId: e.attemptId, bookedAt: e.at, via: e.via, timeToFillMs: opened === null ? null : Date.parse(e.at) - opened, ...(e.parts ? { parts: e.parts } : {}) },
         partialOffers: s.partialOffers.map((o) => ({ ...o, status: "superseded" as const })),
       };
+      for (const id of e.parts ? e.parts.map((p) => p.attemptId) : e.attemptId ? [e.attemptId] : []) s = { ...s, lanes: mapLane(s, id, (l) => ({ ...l, state: "won" })) };
       const client = s.shift?.clientName ?? "the client";
-      line(e.via === "auto" ? `Booked ${e.firstName} for ${client}.`
+      line(e.parts ? `Booked ${joinNames(e.parts.map((p) => `${p.firstName} ${clock(p.startAt, s.tz)}–${clock(p.endAt, s.tz)}`))} for ${client}.`
+        : e.via === "auto" ? `Booked ${e.firstName} for ${client}.`
         : e.via === "approval" ? `You confirmed ${e.firstName}; booked for ${client}.`
         : `No reply in time, so ${e.firstName} was booked for ${client}, as your rule says.`);
       break;
@@ -363,7 +377,7 @@ function step(state: BoardState, e: CampaignEvent, own: FoldScratch | null): Boa
       break;
     case "campaign.partial_pending":
       s = { ...s, status: setStatus(s, "PARTIAL_PENDING") };
-      line("Only parts of the shift are offered. You decide how to split it.");
+      line(e.together ? `${joinNames(e.together)} cover the whole shift between them. You decide.` : "Only parts of the shift are offered. You decide how to split it.");
       break;
     case "campaign.unfilled":
       s = { ...s, status: setStatus(s, "UNFILLED"), pending: null, closedAt: s.closedAt ?? e.at };

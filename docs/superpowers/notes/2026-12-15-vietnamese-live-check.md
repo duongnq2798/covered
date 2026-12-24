@@ -5,7 +5,7 @@ Build `996980e` on the VPS, `DEMO_CALLER_LANGUAGE=vi-VN`, `LLM_MODEL=claude-sonn
 How to run it (from the repo):
 
 ```sh
-scp scripts/vi-live-check.mjs ledgerline-vps:/tmp/ && ssh ledgerline-vps 'docker cp /tmp/vi-live-check.mjs covered-app:/app/ && rm /tmp/vi-live-check.mjs && docker exec -w /app covered-app node vi-live-check.mjs; docker exec -u 0 covered-app rm -f /app/vi-live-check.mjs'
+scp scripts/vi-live-check.mjs my-vps:/tmp/ && ssh my-vps 'docker cp /tmp/vi-live-check.mjs covered-app:/app/ && rm /tmp/vi-live-check.mjs && docker exec -w /app covered-app node vi-live-check.mjs; docker exec -u 0 covered-app rm -f /app/vi-live-check.mjs'
 ```
 
 ## Result (2026-12-14 19:15 UTC)

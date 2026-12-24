@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { seedMinhPhone, seedSandbox } from "../../db/seed.js";
 import type { Config } from "../config.js";
 import type { CampaignCoordinator } from "../coordination/campaign.js";
@@ -12,7 +12,7 @@ import { ConcurrencyCap } from "../web/rate-limit.js";
 import type { JudgeLanes } from "./judge-lanes.js";
 import { ipHash } from "./limits.js";
 import { callInCodeMatches, callInOn } from "./call-in.js";
-import { checkPhone, codeMatches, phoneHash, phoneModeOn, refusedNumbers } from "./phone.js";
+import { accessCodes, anyCode, checkPhone, codeMatches, phoneHash, phoneModeOn, refusedNumbers } from "./phone.js";
 import { purgeSandbox, type RunsRepo, type RunEndReason, type RunRow } from "./runs-repo.js";
 
 export type TryRefusal = "daily_budget" | "ip_limit" | "busy" | "phone_off" | "bad_code" | "code_tries" | "consent" | "bad_number" | "country" | "number_limit" | "phone_daily_limit";
@@ -36,8 +36,8 @@ export const STOP_REASON: Record<RunEndReason, string> = {
 };
 /** A run that failed while it was being created ends "dropped", and its stopped campaign says this, never a restart. */
 const CREATE_FAILED = "this Try it run could not start";
-/** A campaign in one of these, with every lane ended, has nothing left to run (ESCALATED: Covered has no one left to call). */
-const SETTLED = ["FILLED", "ESCALATED", "UNFILLED", "CANCELLED", "HANDED_OFF"];
+/** A campaign in one of these, with every lane ended, has nothing left to run (ESCALATED, PARTIAL_PENDING: Covered has no one left to call). */
+const SETTLED = ["FILLED", "ESCALATED", "PARTIAL_PENDING", "UNFILLED", "CANCELLED", "HANDED_OFF"];
 
 export interface RunServiceDeps {
   db: Db; repo: Repo; runs: RunsRepo; coordinator: CampaignCoordinator; events: EventStore; clock: Clock; spend: SpendGovernor;
@@ -70,7 +70,7 @@ export class RunService {
       // The order matters (spec §3.1): off, too many wrong codes, the code, consent, the number; all before any write but the refusal row.
       if (!phoneModeOn(c)) return { ok: false, reason: "phone_off" };
       if (this.d.runs.countCodeRefusalsSince(ipKey, day) >= c.TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY) return { ok: false, reason: "code_tries" };
-      if (!codeMatches(phone.accessCode, c.TRY_PHONE_ACCESS_CODE!)) { this.d.runs.recordCodeRefusal(ipKey, now); return { ok: false, reason: "bad_code" }; }
+      if (!anyCode(accessCodes(c), (code) => codeMatches(phone.accessCode, code))) { this.d.runs.recordCodeRefusal(ipKey, now); return { ok: false, reason: "bad_code" }; }
       if (phone.consent !== true) return { ok: false, reason: "consent" };
       const checked = checkPhone({ number: phone.number, country: phone.country, allowed: c.TRY_PHONE_COUNTRIES, refused: refusedNumbers(c) });
       if (!checked.ok) return { ok: false, reason: checked.reason };
@@ -142,7 +142,8 @@ export class RunService {
     const codeKey = `call:${hash}`; // the wrong-code table's key for a calling number (the web's is an address hash)
     if (this.d.runs.countCodeRefusalsSince(codeKey, day) >= c.TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY) return { ok: false, reason: "code_tries" };
     if (!i.digits?.trim() && !i.speech?.trim()) return { ok: false, reason: "no_code" };
-    if (!callInCodeMatches({ digits: i.digits?.trim() || undefined, speech: i.speech }, c.TRY_PHONE_ACCESS_CODE!)) {
+    const given = { digits: i.digits?.trim() || undefined, speech: i.speech };
+    if (!anyCode(accessCodes(c), (code) => callInCodeMatches(given, code))) {
       this.d.runs.recordCodeRefusal(codeKey, now);
       return { ok: false, reason: "bad_code" };
     }
@@ -159,7 +160,7 @@ export class RunService {
       seedSandbox(this.d.db, { sandboxId, now, idPrefix: prefix, kind: "judge" });
       this.d.runs.insert({
         id: runId, sandboxId, campaignId: "", writeKeyHash: hashToken(c.sessionSecret, randomBytes(32).toString("base64url")), ipHash: codeKey,
-        mode: "call_in", phoneHash: hash, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + KEEP_MS).toISOString(),
+        mode: "call_in", phoneHash: hash, receiptCode: this.newReceiptCode(), createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + KEEP_MS).toISOString(),
       });
       this.release.set(runId, release);
       this.timers.set(runId, this.d.clock.setTimer(new Date(now.getTime() + c.TRY_RUN_MAX_MINUTES * 60_000), () => this.end(runId, "time_limit").catch((err: unknown) => this.d.onError(err, "run time limit"))));
@@ -171,6 +172,29 @@ export class RunService {
       release();
       throw err;
     }
+  }
+
+  private newReceiptCode(): string {
+    for (;;) {
+      const code = String(randomInt(1_000_000)).padStart(6, "0");
+      if (!this.d.runs.findByReceiptCode(code)) return code;
+    }
+  }
+
+  /**
+   * The run a receipt code opens. Wrong codes count per address and day, apart from wrong access codes, so the six digits cannot be
+   * walked through; something that is not six digits is refused without counting.
+   */
+  receiptRun(ip: string, code: unknown): { ok: true; runId: string } | { ok: false; reason: "bad_receipt_code" | "receipt_code_tries" } {
+    const digits = typeof code === "string" ? code.replace(/[\s-]/g, "") : "";
+    if (!/^\d{6}$/.test(digits)) return { ok: false, reason: "bad_receipt_code" };
+    const now = this.d.clock.now();
+    const key = `receipt:${ipHash(this.d.config.sessionSecret, ip)}`;
+    if (this.d.runs.countCodeRefusalsSince(key, utcMidnight(now)) >= this.d.config.TRY_PHONE_CODE_TRIES_PER_IP_PER_DAY) return { ok: false, reason: "receipt_code_tries" };
+    const run = this.d.runs.findByReceiptCode(digits);
+    if (run) return { ok: true, runId: run.id };
+    this.d.runs.recordCodeRefusal(key, now);
+    return { ok: false, reason: "bad_receipt_code" };
   }
 
   /** The judge reported the call-out on a call-in run: its campaign is the run's, and the run ends when it settles. */
@@ -239,7 +263,7 @@ export class RunService {
     const minutes = Math.ceil((this.d.clock.now().getTime() - Date.parse(run.createdAt)) / 60_000);
     // A call-in run's live leg is the judge's own call (no AMD); its spend so far is the whole sandbox's, the call-out's
     // conversation included, which has no campaign yet when it starts.
-    const liveLeg = minutes * c.TWILIO_PRICE_PER_MIN_USD + (run.mode === "phone" ? c.TWILIO_AMD_PRICE_USD : 0);
+    const liveLeg = run.mode === "phone" ? minutes * c.TWILIO_PRICE_PER_MIN_USD + c.TWILIO_AMD_PRICE_USD : minutes * c.TWILIO_INBOUND_PRICE_PER_MIN_USD;
     const spent = run.mode === "call_in" ? this.d.runs.sandboxSpend(sandboxId) : this.d.repo.campaignSpend(run.campaignId);
     if (spent + liveLeg > c.TRY_RUN_LLM_CAP_USD) {
       void this.end(run.id, "spend_cap").catch((err: unknown) => this.d.onError(err, "run spend end"));

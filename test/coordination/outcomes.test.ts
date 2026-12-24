@@ -153,12 +153,16 @@ describe("decline, partial, opt-out", () => {
     const ok = await h.coord.partial({ attemptId: rosa, startAt: "2026-12-10T14:00:00Z", endAt: "2026-12-10T17:00:00Z" });
     expect(ok).toMatchObject({ ok: true });
     await h.coord.decline({ attemptId: minh, reason: null });
+    await h.clock.advance(sec(60));
+    expect(h.coord.board(id).wave).toBe(1); // Rosa is still on the line and may yet change their hours
+    await h.dialer.hangup(rosa);
     await h.clock.advance(sec(120));
     const b = h.coord.board(id);
     expect(b.partialOffers.map((o) => [o.firstName, o.startAt, o.endAt])).toEqual([["Rosa", "2026-12-10T14:00:00.000Z", "2026-12-10T17:00:00.000Z"]]);
     expect(h.status(id)).toBe("PARTIAL_PENDING");
     expect(b.escalation).toBeNull();
     expect(b.timeline.map((t) => t.text)).toContain("Rosa can do 9:00 a.m.–12:00 p.m.");
+    expect(b.callerHears?.text).toBe("Nobody can take the whole shift, but someone can do part of it. I've passed this to Dana, who will take it from here.");
     expect(h.statusMatchesBoard(id)).toEqual({ stored: "PARTIAL_PENDING", folded: "PARTIAL_PENDING" });
   });
 
@@ -254,7 +258,7 @@ describe("approval holds (ask-first)", () => {
     expect(h.status(id)).toBe("UNFILLED");
     expect(h.db.prepare("SELECT held_for FROM campaigns WHERE id = ?").get(id)).toEqual({ held_for: null });
     expect(h.statusMatchesBoard(id)).toEqual({ stored: "UNFILLED", folded: "UNFILLED" });
-  });
+  }, 30_000); // hours of fake clock: about 1 s alone, over 5 s on a busy machine
 });
 
 describe("a hold ends no later than the shift's start (owner, 2026-12-12)", () => {
@@ -274,7 +278,7 @@ describe("a hold ends no later than the shift's start (owner, 2026-12-12)", () =
     await h.clock.advanceTo(new Date(START));
     expect(h.coord.board(id).receipt).toMatchObject({ firstName: "Minh", via: "timeout" });
     expect(h.statusMatchesBoard(id)).toEqual({ stored: "FILLED", folded: "FILLED" });
-  });
+  }, 30_000);
 
 });
 

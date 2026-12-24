@@ -22,14 +22,14 @@ describe("npm run staff:invite (src/staff/cli.ts, built to dist/src/staff/cli.js
     expect(token).toBeDefined();
     expect(out).toMatch(/expires/i);
     expect(new StaffStore(openDb(dbPath), DEV_SESSION_SECRET).lookupInvite(token!, new Date()).kind).toBe("open");
-  }, 30_000);
+  }, 90_000); // starts a real process: slow on a cold disk
 
   it("refuses an unknown sandbox and a bad role, with a sentence that says what to do", () => {
     const dbPath = join(mkdtempSync(join(tmpdir(), "covered-cli-")), "c.db");
     openDb(dbPath);
     expect(() => run(dbPath, ["--sandbox", "nope", "--name", "Dana"])).toThrow(/No sandbox named "nope"/);
     expect(() => run(dbPath, ["--sandbox", "demo", "--name", "Dana", "--role", "admin"])).toThrow(/--role must be owner or scheduler/);
-  }, 30_000);
+  }, 90_000); // starts a real process: slow on a cold disk
 });
 
 describe("inviteCommand: roles (final review I3)", () => {

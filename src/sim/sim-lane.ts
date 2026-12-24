@@ -63,6 +63,16 @@ export class SimLane implements LaneConversation {
     } else if (g.kind === "partial") {
       result = await this.tool("offer_partial", { start: g.startAt, end: g.endAt });
       if (!(await this.agent(result.say ?? "Thanks."))) return;
+      let data = result.ok ? (result.data as { result: string; needed?: { start: string; end: string }; booking?: { address: string } | null }) : null;
+      if (data?.result === "needs_other_hours" && data.needed) {
+        if (!(await this.person(g.flexible ? "Yes, I can do that." : "No, that's all I can do."))) return;
+        if (g.flexible) {
+          result = await this.tool("offer_partial", data.needed);
+          data = result.ok ? (result.data as NonNullable<typeof data>) : null;
+        }
+        if (!(await this.agent(g.flexible ? result.say ?? "Thanks." : "No problem, I've noted what you can do."))) return;
+      }
+      if (data?.result === "won" && data.booking && !(await this.agent(`It's at ${data.booking.address}.`))) return;
     } else if (g.kind === "opt_out") {
       const confirm = "Just to confirm, you'd like us to stop calling you about open shifts?";
       if (!(await this.agent(confirm))) return;

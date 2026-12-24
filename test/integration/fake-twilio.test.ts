@@ -16,7 +16,7 @@ import { greetingPlays, paramOf, unxml, until } from "../support/relay-helpers.j
 import { liveTestConfig, signedPost, TwilioDriver } from "../support/twilio-driver.js";
 
 const NOW = new Date("2026-12-10T10:02:00Z");
-const PRICE = { min: 0.084, amd: 0.0075, inTok: 4 / 1e6, outTok: 20 / 1e6 };
+const PRICE = { min: 0.084, inMin: 0.0785, amd: 0.0075, inTok: 4 / 1e6, outTok: 20 / 1e6 };
 /** Task 12: a closing line is never clipped; `end` follows it after len × 70 + 600 ms, capped at maxCloseMs (8 s). */
 const closeBoundMs = (line: string) => Math.min(line.length * 70 + 600, 8000);
 /** Timer and socket slack on a loaded test machine. */
@@ -202,7 +202,7 @@ describe("real-call story against a fake Twilio (Plan 2b exit criterion)", () =>
         { role: "callout", n: 1, ended: 1 }, { role: "candidate", n: 3, ended: 3 }, { role: "family", n: 1, ended: 1 }, { role: "followup", n: 1, ended: 1 },
       ]);
       // Lan's inbound call (1 started minute, metered at relay close) + Minh 95 s + Rosa 70 s + Grace 30 s + two 20 s follow-ups.
-      const twilioUsd = (1 + 2 + 2 + 1 + 1 + 1) * PRICE.min + 5 * PRICE.amd;
+      const twilioUsd = 1 * PRICE.inMin + (2 + 2 + 1 + 1 + 1) * PRICE.min + 5 * PRICE.amd;
       expect(live.spend.today().twilioUsd).toBeCloseTo(twilioUsd, 6);
       expect(live.spend.today().llmUsd).toBeCloseTo(1000 * PRICE.inTok + 50 * PRICE.outTok, 6); // only Minh's scripted turn reports usage
       // Every eight-commitment check holds for the real lanes (the same checks the SIM eval runs).

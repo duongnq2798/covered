@@ -2,28 +2,30 @@ import { SANDBOX_TABLE_DELETES } from "../../db/seed.js";
 import { inTransaction, type Db } from "../domain/db.js";
 
 export type RunEndReason = "finished" | "time_limit" | "spend_cap" | "dropped";
-/** call_in: the judge called the agency number as Lan (2026-12-18); the run has no web link and no write key in use. */
+/** call_in: the judge called the agency number as Lan (2026-12-18); its receipt opens with the code said on the call, and no write key is in use. */
 export type RunMode = "text" | "phone" | "call_in";
 export interface RunRow {
   id: string; sandboxId: string; campaignId: string; writeKeyHash: string; ipHash: string;
   createdAt: string; expiresAt: string; mode: RunMode; phoneHash: string | null; endedAt: string | null; endReason: RunEndReason | null;
   /** The carrier refused to place this phone run's call: its error code (e.g. twilio_21216). */
   dialError: string | null;
+  /** Six digits said at the end of a call-in run, which open its receipt on /try; null for every other run. */
+  receiptCode: string | null;
 }
 
-interface Raw { id: string; sandbox_id: string; campaign_id: string; write_key_hash: string; ip_hash: string; created_at: string; expires_at: string; mode: RunMode; phone_hash: string | null; ended_at: string | null; end_reason: RunEndReason | null; dial_error?: string | null }
+interface Raw { id: string; sandbox_id: string; campaign_id: string; write_key_hash: string; ip_hash: string; created_at: string; expires_at: string; mode: RunMode; phone_hash: string | null; ended_at: string | null; end_reason: RunEndReason | null; dial_error?: string | null; receipt_code?: string | null }
 const toRow = (r: Raw): RunRow => ({
   id: r.id, sandboxId: r.sandbox_id, campaignId: r.campaign_id, writeKeyHash: r.write_key_hash, ipHash: r.ip_hash,
-  createdAt: r.created_at, expiresAt: r.expires_at, mode: r.mode, phoneHash: r.phone_hash, endedAt: r.ended_at, endReason: r.end_reason, dialError: r.dial_error ?? null,
+  createdAt: r.created_at, expiresAt: r.expires_at, mode: r.mode, phoneHash: r.phone_hash, endedAt: r.ended_at, endReason: r.end_reason, dialError: r.dial_error ?? null, receiptCode: r.receipt_code ?? null,
 });
 
 /** The `runs` table (Try it). One row per judge run; its sandbox holds everything else. */
 export class RunsRepo {
   constructor(private readonly db: Db) {}
 
-  insert(r: Omit<RunRow, "endedAt" | "endReason" | "mode" | "phoneHash" | "dialError"> & { mode?: RunMode; phoneHash?: string | null }): void {
-    this.db.prepare(`INSERT INTO runs (id, sandbox_id, campaign_id, write_key_hash, ip_hash, created_at, expires_at, mode, phone_hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(r.id, r.sandboxId, r.campaignId, r.writeKeyHash, r.ipHash, r.createdAt, r.expiresAt, r.mode ?? "text", r.phoneHash ?? null);
+  insert(r: Omit<RunRow, "endedAt" | "endReason" | "mode" | "phoneHash" | "dialError" | "receiptCode"> & { mode?: RunMode; phoneHash?: string | null; receiptCode?: string | null }): void {
+    this.db.prepare(`INSERT INTO runs (id, sandbox_id, campaign_id, write_key_hash, ip_hash, created_at, expires_at, mode, phone_hash, receipt_code)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(r.id, r.sandboxId, r.campaignId, r.writeKeyHash, r.ipHash, r.createdAt, r.expiresAt, r.mode ?? "text", r.phoneHash ?? null, r.receiptCode ?? null);
   }
 
   find(id: string): RunRow | null {
@@ -33,6 +35,11 @@ export class RunsRepo {
 
   findBySandbox(sandboxId: string): RunRow | null {
     const r = this.db.prepare("SELECT * FROM runs WHERE sandbox_id = ?").get(sandboxId) as Raw | undefined;
+    return r ? toRow(r) : null;
+  }
+
+  findByReceiptCode(code: string): RunRow | null {
+    const r = this.db.prepare("SELECT * FROM runs WHERE receipt_code = ?").get(code) as Raw | undefined;
     return r ? toRow(r) : null;
   }
 

@@ -35,8 +35,9 @@ export function parseInbound(raw: string): InboundMessage | null {
   return parsed.success ? parsed.data : null;
 }
 
-export function textMessage(token: string, last: boolean): string {
-  return JSON.stringify({ type: "text", token, last });
+/** `interruptible: false`: the caller cannot cut this text off by speaking or pressing a key (overrides the TwiML attribute). */
+export function textMessage(token: string, last: boolean, o: { interruptible?: false } = {}): string {
+  return JSON.stringify({ type: "text", token, last, ...o });
 }
 
 export function endMessage(handoff: Record<string, unknown>): string {

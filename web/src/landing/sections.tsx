@@ -314,7 +314,7 @@ export function LandingSections({ run }: { run: RecordedRun }) {
           <ul>
             <li>A hackathon entry on one server, with no customers yet.</li>
             {sim
-              ? <li>{"The run on this page is simulated: the caregivers are scripted AI personas and no phone rang. The real calls above are separate runs, on the owner's own phones."}</li>
+              ? <li>{"The run on this page is simulated: the caregivers follow a script and no phone rang. The real calls above are separate runs, on the owner's own phones."}</li>
               : <li>The run on this page is a recording of real calls.</li>}
             <li>{"Every name, time and quote in sections 1 to 3 comes from the engine's event log, exported by a script, never typed by hand."}</li>
             <li>{`${PRIVACY_FACT} Fonts and icons are served from this site.`}</li>

@@ -29,7 +29,7 @@
 
 ## Decision
 
-**ConversationRelay, used directly**, as the single primary Twilio voice technology, plus the Twilio REST API for outbound calls, status callbacks and answering-machine detection, and the Voice JavaScript SDK only for the judge test page's browser phones (calls still terminate in ConversationRelay).
+**ConversationRelay, used directly**, as the single primary Twilio voice technology, plus the Twilio REST API for outbound calls, status callbacks and answering-machine detection.
 
 Why not Agent Connect even though it is "recommended": for cascaded voice it *is* ConversationRelay underneath, it adds an Orchestrator/Memory dependency we don't need, ships no Anthropic example, and we could not verify token streaming — which matters for the Technological-Implementation question about latency. The rules give it no scoring bonus.
 
@@ -44,7 +44,7 @@ Lan (caller) ──► │ US number → POST /twiml/inbound     │
                  │     <ConversationRelay url=wss://…/relay?role=callout …/>
 Minh/Rosa/Grace ◄│ REST calls.create(to, twiml=<Connect><ConversationRelay role=candidate>,
                  │                   statusCallback, machineDetection)
-Dana (on-call) ◄─│ handoff: relay `end` + handoffData → /relay/ended → <Dial>
+Dana (on-call) ◄─│ REST calls.create(to, role=scheduler)
                  └─────────────┬────────────────────────┘
                                │ wss (one socket per call leg)
                  ┌─────────────▼───────────── Covered server ───────────────┐
@@ -68,16 +68,16 @@ judge's phone ──► US number → POST /twiml/inbound (caller not on the dem
                   POST /twiml/try/code (signed): code right → a judge run (mode call_in) with its own sandbox
                     <Say>you're Lan…</Say><Connect><ConversationRelay role=callout callId=…>   (the normal call-out agent)
                   report_callout → the run's campaign: Minh, Rosa, Grace ring on the judge sandbox's fake phone
-                  (all three played by AI; no REST call is made) → each "caller hears" line is said on the judge's call
+                  (all three follow a script; no REST call is made) → each "caller hears" line is said on the judge's call
                   → the last one, then a goodbye, closes the call
 ```
 
-The access code is `TRY_PHONE_ACCESS_CODE`: its keypad form (letters on their phone keys) or its spoken form. Wrong codes, runs per number (`TRY_PHONE_CALLS_PER_NUMBER_PER_DAY`, one live at a time), phone runs per day, the daily spend ceiling, the run's time limit and its spend cap all apply; the number is kept only as a keyed hash. "Call my phone" (Covered calls the judge) is offered only for countries outside +1, and a phone run whose call Twilio refuses with 21216 says so on its page.
+The access code is `TRY_PHONE_ACCESS_CODE`: its keypad form (letters on their phone keys) or its spoken form. `TRY_PHONE_KEYPAD_CODE`, when set, is a second code of digits only that opens the same runs. Wrong codes, runs per number (`TRY_PHONE_CALLS_PER_NUMBER_PER_DAY`, one live at a time), phone runs per day, the daily spend ceiling, the run's time limit and its spend cap all apply; the number is kept only as a keyed hash. "Call my phone" (Covered calls the judge) is offered only for countries outside +1, and a phone run whose call Twilio refuses with 21216 says so on its page.
 
-## Configuration defaults (to be tuned by measurement)
+## Configuration as built
 
-- `ttsProvider="ElevenLabs"` with a warm, clear voice; `transcriptionProvider="Deepgram"`, `speechModel` nova-3 (evaluate Flux for turn detection).
-- `interruptible="any"`, `interruptSensitivity="medium"`, `ignoreBackchannel="true"`, `dtmfDetection="true"`.
-- `welcomeGreeting` is the AI disclosure alone ("Hi, this is Covered, the AI scheduling line for <agency>."), interruptible. On outbound calls it names nobody: the person's name, the client, the shift and any news are spoken only after AMD says a person answered (or gives no verdict in time), so nothing identifying lands on a voicemail.
-- `applicationReconnect="true"`, `<Connect action>` always set; own silence timer (ConversationRelay's `speechTimeout` only starts after speech).
+- English: `ttsProvider` is ElevenLabs by default (`TTS_PROVIDER`, `TTS_VOICE`), with `transcriptionProvider="Deepgram"`. Vietnamese: a Google `vi-VN` Chirp 3 HD voice and Google transcription, with `partialPrompts="true"`.
+- `interruptible="any"`, `dtmfDetection="true"`, and a `speechTimeout` per role (900 ms for a yes or no, 1500 ms for the person explaining an absence).
+- `welcomeGreeting` is the AI disclosure alone ("Hi, this is Covered, the AI scheduling line for <agency>."); a caller can interrupt it, but on outbound calls it always plays in full and names nobody: the person's name, the client, the shift and any news are spoken only after AMD says a person answered (or gives no verdict in time), so nothing identifying lands on a voicemail.
+- `<Connect action>` is always set (`/relay/ended`). Covered keeps its own silence timer, because `speechTimeout` only starts after speech.
 - Validate voice/provider combination at deploy time (invalid combos end calls with 64101).

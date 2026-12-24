@@ -4,6 +4,7 @@ import type { CampaignStatus } from "@shared/events";
 import type { GlyphName } from "../ui/glyph";
 import { coveredStoppedCalls } from "../ui/state-words";
 import { cleanUntrusted } from "../ui/untrusted-text";
+import { bookedNames } from "./booking-facts";
 
 /** The eight drawn states of a shift (spec §2.1), in the spec's order. */
 export type RosterState = "scheduled" | "open" | "dialing" | "partial" | "pending" | "covered" | "escalated" | "cancelled";
@@ -147,7 +148,7 @@ export function rosterLabel(b: BoardState): string {
     dialing: `Calling ${live} ${live === 1 ? "person" : "people"}`,
     partial: offered ? `Part of the shift offered by ${offered}` : "Part of the shift offered",
     pending: `${b.pending?.firstName ? cleanUntrusted(b.pending.firstName, 40) : "Someone"} said yes, waiting for you to confirm`,
-    covered: b.receipt?.firstName ? `Covered by ${cleanUntrusted(b.receipt.firstName, 40)}` : "Covered",
+    covered: b.receipt?.firstName ? `Covered by ${bookedNames(b.receipt)}` : "Covered",
     escalated: "Not covered",
     // Covered stopping the calls itself leaves the shift open and nobody booked (ruling R23); only a call-out called off is "Called off".
     cancelled: coveredStoppedCalls(b) ? "Calls stopped, nobody booked" : "Called off",

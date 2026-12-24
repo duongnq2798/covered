@@ -2,11 +2,11 @@ import type { Config } from "../config.js";
 import type { Repo } from "../domain/repo.js";
 import type { Clock } from "../shared/clock.js";
 
-export interface SpendPrices { twilioPerMinUsd: number; amdPerCallUsd: number; llmInPerMTokUsd: number; llmOutPerMTokUsd: number }
+export interface SpendPrices { twilioPerMinUsd: number; twilioInPerMinUsd: number; amdPerCallUsd: number; llmInPerMTokUsd: number; llmOutPerMTokUsd: number }
 export type Admission = { ok: true } | { ok: false; reason: "daily_ceiling" | "campaign_cap" };
 
 export function pricesFrom(c: Config): SpendPrices {
-  return { twilioPerMinUsd: c.TWILIO_PRICE_PER_MIN_USD, amdPerCallUsd: c.TWILIO_AMD_PRICE_USD, llmInPerMTokUsd: c.LLM_PRICE_IN_PER_MTOK, llmOutPerMTokUsd: c.LLM_PRICE_OUT_PER_MTOK };
+  return { twilioPerMinUsd: c.TWILIO_PRICE_PER_MIN_USD, twilioInPerMinUsd: c.TWILIO_INBOUND_PRICE_PER_MIN_USD, amdPerCallUsd: c.TWILIO_AMD_PRICE_USD, llmInPerMTokUsd: c.LLM_PRICE_IN_PER_MTOK, llmOutPerMTokUsd: c.LLM_PRICE_OUT_PER_MTOK };
 }
 
 /**
@@ -28,8 +28,9 @@ export class SpendGovernor {
   }
 
   /** A finished leg: voice is billed per started minute; AMD once per answered call. Returns the estimate in USD. */
-  recordCall(i: { sandboxId: string; campaignId: string | null; durationSec: number; answered: boolean }): number {
-    const usd = Math.ceil(Math.max(0, i.durationSec) / 60) * this.o.prices.twilioPerMinUsd + (i.answered ? this.o.prices.amdPerCallUsd : 0);
+  recordCall(i: { sandboxId: string; campaignId: string | null; durationSec: number; answered: boolean; inbound?: boolean }): number {
+    const perMin = i.inbound ? this.o.prices.twilioInPerMinUsd : this.o.prices.twilioPerMinUsd;
+    const usd = Math.ceil(Math.max(0, i.durationSec) / 60) * perMin + (i.answered ? this.o.prices.amdPerCallUsd : 0);
     if (usd > 0) this.o.repo.addSpend({ sandboxId: i.sandboxId, day: this.day(), twilioUsd: usd, llmUsd: 0, campaignId: i.campaignId });
     return usd;
   }

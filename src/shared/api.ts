@@ -73,6 +73,8 @@ export type TryEndReason = "finished" | "time_limit" | "spend_cap" | "dropped";
 export interface TryErrorBody { error: string; message: string }
 export interface TryRunCreated { runId: string; writeKey: string }
 export type TryMode = "text" | "phone";
+/** POST /api/try/receipt-code: the six digits a call-in run ends with open its receipt. */
+export interface TryReceiptFound { runId: string }
 /**
  * Why a phone run's call was never placed, when the carrier said so: `us_calls_blocked` is Twilio error 21216 (this account,
  * registered outside the US, may not call +1 numbers). Absent or null otherwise.
@@ -93,7 +95,8 @@ export interface TryPhoneStart { accessCode: string; number: string; country: st
 export interface TryRefusalBody { error: TryRefusalReason; message: string }
 export interface TryReceipt {
   runId: string;
-  mode: TryMode;
+  /** call_in: the judge called Covered as Lan; the transcript is that call's. */
+  mode: TryMode | "call_in";
   campaignId: string;
   status: CampaignStatus;
   startedAt: string;
@@ -102,7 +105,8 @@ export interface TryReceipt {
   /** In order: what happened, each with its event id (the evidence). Text as the Board's timeline words it. */
   steps: { eventId: number; at: string; text: string }[];
   /** accept_shift's result exactly as the tool returned it, or null when the judge never said yes. */
-  booking: { result: string; firstName: string | null } | null;
+  /** `parts`: two people shared the shift, in time order; firstName then names both. */
+  booking: { result: string; firstName: string | null; parts?: { firstName: string; startAt: string; endAt: string }[] } | null;
   /** t_first_send − t_prompt per agent turn of the judge's call; p50/p95 only with ≥ 2 turns, else the single value or none. */
   latency: { turns: number; p50Ms: number | null; p95Ms: number | null; singleMs: number | null };
   transcript: { speaker: "agent" | "person"; text: string; at: string }[];

@@ -17,8 +17,8 @@ Since 2026-12-12 Covered's server also runs on the owner's VPS, at https://77-21
 Run these from the repo, with the commit already pushed:
 
 ```sh
-ssh ledgerline-vps 'rm -rf /srv/covered/src && mkdir -p /srv/covered/src'
-git archive --format=tar origin/main | ssh ledgerline-vps 'tar -x -C /srv/covered/src'
+ssh my-vps 'rm -rf /srv/covered/src && mkdir -p /srv/covered/src'
+git archive --format=tar origin/main | ssh my-vps 'tar -x -C /srv/covered/src'
 ```
 
 Then set the new short SHA in `compose.yml` (`GIT_SHA` and `image`), copy it up, and on the VPS run:

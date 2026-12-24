@@ -46,6 +46,15 @@ function wallClockMs(d: Date, tz: string): number {
   return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second));
 }
 
+/** An instant as tz's own wall clock with its offset: "2026-12-10T08:00:00-05:00". */
+export function localIso(d: Date, tz: string): string {
+  const wall = wallClockMs(d, tz);
+  const offset = Math.round((wall - d.getTime()) / 60_000);
+  const abs = Math.abs(offset);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${new Date(wall).toISOString().slice(0, 19)}${offset < 0 ? "-" : "+"}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
+}
+
 /** The instant at which tz's wall clock reads `date` (YYYY-MM-DD) plus `minutes`. Inside a DST gap: an instant beside it. */
 export function instantOfLocal(date: string, minutes: number, tz: string): Date {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];

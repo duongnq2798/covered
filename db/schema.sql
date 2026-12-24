@@ -103,6 +103,17 @@ CREATE TABLE IF NOT EXISTS partial_offers (
   status TEXT NOT NULL
 );
 
+-- A shift covered by two people: who does which hours. A shift one person covers has no rows here (shifts.assignee_id says who).
+CREATE TABLE IF NOT EXISTS shift_parts (
+  shift_id TEXT NOT NULL REFERENCES shifts(id),
+  campaign_id TEXT NOT NULL REFERENCES campaigns(id),
+  caregiver_id TEXT NOT NULL REFERENCES caregivers(id),
+  attempt_id TEXT NOT NULL REFERENCES attempts(id),
+  start_at TEXT NOT NULL,
+  end_at TEXT NOT NULL,
+  PRIMARY KEY (shift_id, caregiver_id)
+);
+
 CREATE TABLE IF NOT EXISTS calls (
   id TEXT PRIMARY KEY,
   sandbox_id TEXT NOT NULL REFERENCES sandboxes(id),
@@ -346,7 +357,9 @@ CREATE TABLE IF NOT EXISTS runs (
   ended_at TEXT,
   end_reason TEXT CHECK (end_reason IN ('finished','time_limit','spend_cap','dropped')),
   -- A phone run's call the carrier refused to place: its error (e.g. twilio_21216), never the number.
-  dial_error TEXT
+  dial_error TEXT,
+  -- A call-in run's receipt code (six digits), said on the call: no text is ever sent. Its unique index is made in migrate().
+  receipt_code TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_ip ON runs(ip_hash, created_at);
 

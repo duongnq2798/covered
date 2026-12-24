@@ -67,9 +67,9 @@ describe("Try it inside the server process", () => {
     expect(rest.created).toEqual([]);
     const b = live.coordinator.board(run.campaignId);
     expect(b.source).toBe("sim");
-    // Played off the carrier: Rosa's persona declined, Grace's voicemail picked up, Minh rang out for want of the judge.
+    // Played off the carrier: Rosa's persona can do the first half, Grace's voicemail picked up, Minh rang out for want of the judge.
     const state = (name: string) => b.lanes.find((l) => l.firstName === name)?.state;
-    expect(state("Rosa")).toBe("declined");
+    expect(state("Rosa")).toBe("partial");
     expect(["machine", "voicemail"]).toContain(state("Grace"));
     expect(state("Minh")).toBe("no_answer");
     await live.stop();

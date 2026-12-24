@@ -11,7 +11,7 @@ import { PillLink } from "../ui/pill";
 import { ErrorBox, Skeleton } from "../ui/states";
 import { cleanUntrusted, UntrustedText } from "../ui/untrusted-text";
 import s from "./tryit.module.css";
-import { PHONE_MODE_RECEIPT, PHONE_SOURCE_LABEL, TEXT_MODE } from "./words";
+import { CALL_IN_RECEIPT, CALL_IN_SOURCE_LABEL, PHONE_MODE_RECEIPT, PHONE_SOURCE_LABEL, TEXT_MODE } from "./words";
 
 const defaultFetch: typeof fetch = (...a) => globalThis.fetch(...a);
 const NBSP = " ";
@@ -109,13 +109,14 @@ function Receipt({ receipt: r, client }: { receipt: TryReceipt; client: string |
   const [open, setOpen] = useState(false);
   const t = (iso: string) => clockTime(iso, r.tz);
   const booked = r.booking !== null && r.booking.result === "won";
-  const who = r.booking?.firstName ? cleanUntrusted(r.booking.firstName, 40) : "Someone";
+  const who = r.booking?.firstName ? cleanUntrusted(r.booking.firstName, 80) : "Someone";
+  const parts = booked ? r.booking?.parts : undefined;
   return (
     <PageFrame>
       <div className="page-narrow">
-        <p className={s.mode}><Glyph name="talk" size={16} />{r.mode === "phone" ? PHONE_MODE_RECEIPT : TEXT_MODE}</p>
+        <p className={s.mode}><Glyph name="talk" size={16} />{r.mode === "phone" ? PHONE_MODE_RECEIPT : r.mode === "call_in" ? CALL_IN_RECEIPT : TEXT_MODE}</p>
         {/* One call of a phone run is real: the receipt says which, before anyone reads "Rosa picked up". */}
-        {r.mode === "phone" ? <p className={s.runNote}>{PHONE_SOURCE_LABEL}</p> : null}
+        {r.mode === "text" ? null : <p className={s.runNote}>{r.mode === "phone" ? PHONE_SOURCE_LABEL : CALL_IN_SOURCE_LABEL}</p>}
         <h1>Your run</h1>
         {client ? <p className={s.runNote}><UntrustedText text={client} max={60} /></p> : null}
 
@@ -134,7 +135,12 @@ function Receipt({ receipt: r, client }: { receipt: TryReceipt; client: string |
 
         <section className={s.receiptSection} aria-labelledby="rc-booking">
           <h2 id="rc-booking">The booking</h2>
-          <p>{booked ? `${who} was booked.` : "Nobody was booked in this run."}</p>
+          <p>{!booked ? "Nobody was booked in this run." : parts ? `${who} were booked, each for part of the shift.` : `${who} was booked.`}</p>
+          {parts ? (
+            <ul className={s.steps} aria-label="Who does which hours">
+              {parts.map((p) => <li key={p.startAt}>{`${cleanUntrusted(p.firstName, 40)}, ${t(p.startAt)}–${t(p.endAt)}`}</li>)}
+            </ul>
+          ) : null}
         </section>
 
         <section className={s.receiptSection} aria-labelledby="rc-fast">
@@ -147,7 +153,7 @@ function Receipt({ receipt: r, client }: { receipt: TryReceipt; client: string |
           <div className={s.receiptChat}>
             {r.transcript.map((l, i) => (
               <div key={i} className={s.bubbleRow} data-side={l.speaker}>
-                <span className={s.bubbleWho}>{l.speaker === "agent" ? "Covered" : "Minh"}</span>
+                <span className={s.bubbleWho}>{l.speaker === "agent" ? "Covered" : r.mode === "call_in" ? "You, as Lan" : "Minh"}</span>
                 <p className={s.bubble} data-speaker={l.speaker}>
                   <UntrustedText text={l.text} max={600} voice={l.speaker === "agent" ? "product" : "human"} glue />
                 </p>
@@ -162,7 +168,7 @@ function Receipt({ receipt: r, client }: { receipt: TryReceipt; client: string |
             <dt>Time zone</dt><dd className="voice-machine">{cleanUntrusted(r.tz, 60)}</dd>
             {r.booking ? (
               <>
-                <dt>Booking</dt><dd className="voice-machine">{`accept_shift returned ${cleanUntrusted(r.booking.result, 40)}`}</dd>
+                <dt>Booking</dt><dd className="voice-machine">{`${r.booking.parts ? "offer_partial" : "accept_shift"} returned ${cleanUntrusted(r.booking.result, 40)}`}</dd>
               </>
             ) : null}
             {r.steps.map((st) => (

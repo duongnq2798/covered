@@ -38,6 +38,17 @@ describe("call-out context", () => {
     expect(p).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 
+  // The owner's call, 2026-12-22: "This is Lan" was transcribed as "This is Elaine", and Covered never reported the call-out.
+  it("trusts the caller's number over a misheard name, and never talks about its own records", () => {
+    const ctx = buildCalloutContext({ agencyName: "N", now: NOW, tz: "America/New_York", caller: lan, shifts: [shift] });
+    expect(ctx).toContain("Caller: Lan (caregiver), known by their phone number.");
+    const p = calloutSystemPrompt("Northfield Home Care");
+    expect(p).toMatch(/speech recognition often mishears names/i);
+    expect(p).toMatch(/Never ask a known caller for their name/);
+    expect(p).toMatch(/plainly say they are calling for someone else/);
+    expect(p).toMatch(/Never mention the call context/);
+  });
+
   it("does not tell the agent to promise follow-up nothing in this build performs", () => {
     const p = calloutSystemPrompt("Northfield Home Care");
     expect(p).not.toMatch(/do not need to call anyone|has been flagged|will arrange cover/i);

@@ -33,7 +33,7 @@ describe("effects after a commit run detached from the tool's reply (I2)", () =>
     const id = h.callout();
     await h.coord.start(id);
     await h.clock.advance(3500);
-    const registry = new ToolRegistry(candidateTools({ actions: h.coord }));
+    const registry = new ToolRegistry(candidateTools({ tz: "America/New_York", actions: h.coord }));
     const t0 = Date.now();
     const r = await registry.execute("accept_shift", {}, {
       sandboxId: "demo", callId: "call_minh", role: "candidate", personId: "cg_minh", attemptId: h.attemptOf(id, "Minh"),

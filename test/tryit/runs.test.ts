@@ -372,6 +372,14 @@ describe("RunService: phone runs", () => {
     expect(judgeSandboxes(fake.db)).toBe(0);
   });
 
+  it("the keypad code opens the web form too, beside the access code; on its own it does not turn phone mode on", async () => {
+    const r = tryRig({ TRY_PHONE_ACCESS_CODE: CODE, TRY_PHONE_KEYPAD_CODE: "48210937" });
+    expect((await r.runs.create("1.2.3.4", phone({ accessCode: "48210937" }))).ok).toBe(true);
+    expect(await r.runs.create("1.2.3.5", phone({ accessCode: "48210938" }))).toEqual({ ok: false, reason: "bad_code" });
+    const alone = tryRig({ TRY_PHONE_KEYPAD_CODE: "48210937" });
+    expect(await alone.runs.create("1.2.3.4", phone({ accessCode: "48210937" }))).toEqual({ ok: false, reason: "phone_off" });
+  });
+
   it("a wrong code is refused and counted; past the per-IP limit even the right code is refused", async () => {
     const r = tryRig({ TRY_PHONE_ACCESS_CODE: CODE });
     for (let i = 0; i < 5; i++) expect(await r.runs.create("9.9.9.9", phone({ accessCode: "wrong-code-xyz" }))).toEqual({ ok: false, reason: "bad_code" });

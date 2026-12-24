@@ -17,6 +17,8 @@ export interface MiniLog {
 /** What an engine may do to its own call: close it with one line (lost race, campaign closed), and know its CallSid. */
 export interface SessionControl {
   closeWith(line: string, reason: string): void;
+  /** The caller was told to stay on the line: when they are quiet, say this instead of checking on them or hanging up. */
+  holdWith?(line: string): void;
   readonly callSid: string;
 }
 export type EngineFactory = (setup: SetupMessage, speaker: Speaker, requestEnd: (reason: string) => void, control: SessionControl) => Promise<ConversationEngine | null>;
@@ -31,16 +33,20 @@ export interface SessionTiming {
   maxEndDelayMs: number;
   /** Caller turns (speech or key presses) after which the agent wraps up (spec §9). */
   maxCallerTurns: number;
-  /** closeWith: longest wait for the closing line to play before end (hard bound if playback is never confirmed). */
+  /** closeWith: longest wait for what was sent before it, and then for the closing line itself, to play (playback is never confirmed). */
   maxCloseMs: number;
   /** An unfinalized prompt that stops changing for this long is taken as the caller's whole turn. */
   partialSettleMs: number;
 }
 
 const DEFAULT_TIMING: SessionTiming = {
-  silenceMs: 7000, maxCallMs: 600_000, hardEndGraceMs: 12_000, msPerChar: 65, maxEndDelayMs: 4000, maxCallerTurns: 40, maxCloseMs: 8000, partialSettleMs: 1800,
+  silenceMs: 7000, maxCallMs: 600_000, hardEndGraceMs: 12_000, msPerChar: 65, maxEndDelayMs: 4000, maxCallerTurns: 40, maxCloseMs: 25_000, partialSettleMs: 1800,
 };
 const MAX_BAD_FRAMES = 10;
+/** After a caller talks over the line before a closing line: how long they get to finish. */
+const AFTER_INTERRUPT_MS = 800;
+/** How long a closing line plays, estimated. Digits read out one by one ("4, 8, 2") take longer than letters. */
+const playMs = (line: string) => line.length * 70 + 600 + (line.match(/\d,/g)?.length ?? 0) * 250;
 
 export class RelaySession {
   private engine: ConversationEngine | null = null;
@@ -62,7 +68,12 @@ export class RelaySession {
   private endRequested: string | null = null;
   /** Set when the agent has been told to wrap up (silence or time limit); the next finished turn ends the call. */
   private closingReason: string | null = null;
+  /** A closing line waiting for what was sent before it to be heard. */
+  private closing: { line: string; reason: string } | null = null;
+  private holdLine: string | null = null;
   private lastUtteranceChars = 0;
+  /** When everything sent so far will have been heard, estimated (Twilio speaks what it is sent in order and reports no end). */
+  private heardBy = 0;
   private callerTurns = 0;
   private silenceStage = 0;
   /** Call id of the engine this session is bound to (null until a setup is accepted). */
@@ -89,6 +100,7 @@ export class RelaySession {
       if (this.closed || this.ended || this.muted) return;
       this.lastUtteranceChars += token.length;
       this.replySent += token;
+      this.heardBy = Math.max(Date.now(), this.heardBy) + token.length * this.timing.msPerChar;
       try {
         this.o.socket.send(textMessage(token, last));
       } catch (err) {
@@ -181,7 +193,7 @@ export class RelaySession {
     let engine: ConversationEngine | null;
     try {
       engine = await this.o.createEngine(msg, this.speaker, (reason) => { this.endRequested = reason; }, {
-        closeWith: (line, reason) => this.closeWith(line, reason), callSid: msg.callSid,
+        closeWith: (line, reason) => this.closeWith(line, reason), holdWith: (line) => { this.holdLine = line; }, callSid: msg.callSid,
       });
     } catch (err) {
       this.o.log.error({ err, callSid: msg.callSid }, "engine factory failed; closing relay session");
@@ -228,7 +240,9 @@ export class RelaySession {
 
   /**
    * Spec §2.5: stop the engine mid-turn (nothing more of that turn is sent), say one closing line, end the call once it
-   * has played (at most maxCloseMs). Idempotent; a no-op once the call is ending (including the agent's own goodbye).
+   * has played (at most maxCloseMs). The line is sent only once what was sent before it has been heard: a caller who talks
+   * over that makes Twilio drop everything queued, and the closing line with it (the owner's call, 2026-12-22). It cannot
+   * be interrupted itself. Idempotent; a no-op once the call is ending (including the agent's own goodbye).
    */
   closeWith(line: string, reason: string): void {
     if (this.closed || this.ended || this.muted || this.endTimer) return;
@@ -238,13 +252,23 @@ export class RelaySession {
     this.clearSilence();
     this.clearBackstop();
     this.clearEndTimer();
+    this.closing = { line, reason };
+    const queued = Math.min(Math.max(0, this.heardBy - Date.now()), this.timing.maxCloseMs);
+    if (queued > 0) this.endTimer = setTimeout(() => this.sayClosing(), queued);
+    else this.sayClosing();
+  }
+
+  private sayClosing(): void {
+    if (!this.closing || this.closed || this.ended) return;
+    const { line, reason } = this.closing;
+    this.closing = null;
     try {
       // A leading space keeps the line apart from any half-sent sentence still queued for speech.
-      this.o.socket.send(textMessage(` ${line}`, true));
+      this.o.socket.send(textMessage(` ${line}`, true, { interruptible: false }));
     } catch (err) {
       this.o.log.warn({ err }, "relay close line send failed");
     }
-    this.endTimer = setTimeout(() => this.sendEnd(reason), Math.min(line.length * 70 + 600, this.timing.maxCloseMs));
+    this.endTimer = setTimeout(() => this.sendEnd(reason), Math.min(playMs(line), this.timing.maxCloseMs));
   }
 
   private wrapUp(reason: string, instruction: string): void {
@@ -258,6 +282,12 @@ export class RelaySession {
     if (!this.engine) return;
     this.clearSilence();
     this.cancelSilenceGoodbye();
+    this.heardBy = 0; // the caller cut off whatever was still to be said
+    if (this.closing) {
+      this.clearEndTimer();
+      this.endTimer = setTimeout(() => this.sayClosing(), AFTER_INTERRUPT_MS);
+      return;
+    }
     this.engine.interrupt(heard);
     this.rearmSilence();
   }
@@ -357,6 +387,11 @@ export class RelaySession {
 
   private onSilence(): void {
     this.silenceTimer = null;
+    if (this.holdLine !== null && this.engine) {
+      this.engine.speakLine(this.holdLine);
+      this.armSilence(this.holdLine.length * this.timing.msPerChar + this.timing.silenceMs);
+      return;
+    }
     this.silenceStage++;
     if (this.silenceStage === 1) {
       this.runTurn("[the caller has been silent for a while: briefly check they are still there]", true);

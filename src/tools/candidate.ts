@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { DeclineResult } from "../coordination/campaign.js";
+import type { DeclineResult, PartialResult } from "../coordination/campaign.js";
+import { spokenTime } from "../coordination/lines.js";
 import type { CandidateAcceptOutcome } from "../domain/booking.js";
 import { TimeWindow } from "../rules/catalog.js";
 import type { AvailabilityChange } from "../rules/proposals.js";
@@ -11,7 +12,7 @@ export type { DeclineResult };
 export interface CandidateActions {
   accept(i: { attemptId: string }): Promise<CandidateAcceptOutcome>;
   decline(i: { attemptId: string; reason: string | null; availabilityChange?: AvailabilityChange }): Promise<DeclineResult>;
-  partial(i: { attemptId: string; startAt: string; endAt: string }): Promise<{ ok: true; offerId: string } | { ok: false; error: "outside_shift" | "not_open" }>;
+  partial(i: { attemptId: string; startAt: string; endAt: string }): Promise<PartialResult>;
   optOut(i: { attemptId: string }): Promise<void>;
 }
 
@@ -30,7 +31,7 @@ function ownAttempt(ctx: ToolContext): { ok: true; attemptId: string } | { ok: f
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function candidateTools(deps: { actions: CandidateActions }): ToolSpec<any>[] {
+export function candidateTools(deps: { actions: CandidateActions; /** The agency's time zone, for the hours said aloud. */ tz: string }): ToolSpec<any>[] {
   const acceptShift = defineTool({
     name: "accept_shift",
     description:
@@ -109,7 +110,10 @@ export function candidateTools(deps: { actions: CandidateActions }): ToolSpec<an
 
   const offerPartial = defineTool({
     name: "offer_partial",
-    description: "Record that the caregiver can cover only part of the shift. Times are ISO 8601 with offset, inside the shift.",
+    description:
+      "The caregiver can cover only part of the shift: record the hours they said. Times are ISO 8601 with offset, inside the shift. " +
+      "Result 'won': someone else does the rest and they are booked for the hours in `booking`. Result 'needs_other_hours': ask once if they can do " +
+      "exactly the hours in `needed`; if yes, call this again with them, if no, thank them (what they offered stays noted). Result 'noted': not booked.",
     roles: ["candidate"],
     input: z.strictObject({ start: ISO, end: ISO }),
     async run(input, ctx) {
@@ -117,9 +121,26 @@ export function candidateTools(deps: { actions: CandidateActions }): ToolSpec<an
       if (!own.ok) return own.result;
       const r = await deps.actions.partial({ attemptId: own.attemptId, startAt: input.start, endAt: input.end });
       if (!r.ok) {
-        return { ok: false, error: r.error, retryable: r.error === "outside_shift", say: r.error === "outside_shift" ? "That's outside this shift's hours." : "This shift isn't open anymore." };
+        const say = { outside_shift: "That's outside this shift's hours.", whole_shift: "That's the whole shift. Shall I book you for it?", not_open: "This shift isn't open anymore." };
+        return { ok: false, error: r.error, retryable: r.error !== "not_open", say: say[r.error] };
       }
-      return { ok: true, data: { offer_id: r.offerId }, say: `Thanks. I'll pass that to ${ctx.repo.schedulerName(ctx.sandboxId)} in case nobody can do the whole shift.` };
+      const hours = (h: { startAt: string; endAt: string }) => [spokenTime(h.startAt, deps.tz), spokenTime(h.endAt, deps.tz)] as const;
+      if (r.booked) {
+        const [from, to] = hours(r.booked);
+        return { ok: true, data: { result: "won", booking: ctx.repo.bookingDetails(ctx.sandboxId, own.attemptId) }, say: `You're booked from ${from} to ${to} Thank you so much!` };
+      }
+      if (r.needed) {
+        const [from, to] = hours(r.needed);
+        return {
+          ok: true, data: { result: "needs_other_hours", needed: { start: r.needed.startAt, end: r.needed.endAt } },
+          say: `Thanks. Someone can do the rest if you take ${from} to ${to}: could you do that?`,
+        };
+      }
+      return {
+        ok: true, data: { result: "noted" },
+        say: r.auto ? "Thanks, I've noted that. If someone else can do the rest, I'll call you back to confirm."
+          : `Thanks. I'll pass that to ${ctx.repo.schedulerName(ctx.sandboxId)} in case nobody can do the whole shift.`,
+      };
     },
   });
 

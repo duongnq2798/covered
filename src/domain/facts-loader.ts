@@ -24,12 +24,18 @@ export function loadEvalFacts(db: Db, i: { sandboxId: string; shiftId: string; c
   // Times are normalised in code (not compared in SQL) so a non-canonical stored form cannot skew overlap or recency.
   const assigned = db.prepare(`SELECT id, client_id, assignee_id, start_at, end_at FROM shifts
     WHERE sandbox_id = ? AND assignee_id IS NOT NULL AND status IN ('scheduled','covered') AND id != ?`).all(i.sandboxId, i.shiftId) as Row[];
-  const busy = assigned
+  // A shift two people share counts for each of them, for their own hours only.
+  const parts = db.prepare("SELECT p.shift_id, p.caregiver_id, p.start_at, p.end_at FROM shift_parts p JOIN shifts s ON s.id = p.shift_id WHERE s.sandbox_id = ?").all(i.sandboxId) as Row[];
+  const worked = assigned.flatMap((s) => {
+    const shared = parts.filter((p) => String(p.shift_id) === String(s.id));
+    return shared.length ? shared.map((p) => ({ ...s, assignee_id: p.caregiver_id, start_at: p.start_at, end_at: p.end_at }) as Row) : [s];
+  });
+  const busy = worked
     .map((s) => ({ assignee: String(s.assignee_id), shiftId: String(s.id), startAt: iso(s.start_at), endAt: iso(s.end_at) }))
     .filter((s) => s.startAt < endAt && s.endAt > startAt)
     .sort((a, b) => (a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0));
   const visitsBy = new Map<string, number>();
-  for (const s of assigned) {
+  for (const s of worked) {
     if (String(s.client_id) !== String(shift.client_id) || iso(s.end_at) > nowIso) continue;
     const a = String(s.assignee_id);
     visitsBy.set(a, (visitsBy.get(a) ?? 0) + 1);

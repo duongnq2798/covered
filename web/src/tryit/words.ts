@@ -13,7 +13,7 @@ export const PHONE_SOURCE_LABEL = "Minh's call is real. Rosa and Grace are simul
 export const CHOICE_LEGEND = "How do you want to play?";
 export const CHOICE_TYPE = "Type";
 export const CHOICE_PHONE = "Call my phone";
-export const PHONE_FINE_PRINT = "Phone mode: Covered calls the number you give, once, now. Rosa and Grace are played by AI. Your number is used for this call only and erased when the run ends. The run's words are kept for 7 days, and anyone with its link can read them.";
+export const PHONE_FINE_PRINT = "Phone mode: Covered calls the number you give, once, now. Rosa and Grace follow a script. Your number is used for this call only and erased when the run ends. The run's words are kept for 7 days, and anyone with its link can read them.";
 export const PHONE_CONSENT = "This is my phone, and I agree to get one call from Covered now.";
 export const PHONE_STATES = {
   waiting: "Covered is about to call your phone",
@@ -36,9 +36,18 @@ export const CALL_IN_STEPS_LABEL = "What happens on the call";
 export const CALL_IN_STEPS = [
   "Covered answers and asks for the access code. Enter it on your keypad and press #, or say it.",
   "You're Lan. Tell Covered you're sick and can't make your shift, and say yes when it checks which one.",
-  "Covered calls Minh, Rosa and Grace at once. They are played by AI, so no other phone rings.",
-  "Stay on the line: Covered tells you who's covering, then hangs up.",
+  "Covered calls Minh, Rosa and Grace at once. They follow a script, so no other phone rings.",
+  "Stay on the line: Covered tells you who's covering, reads you a receipt code, then hangs up.",
 ] as const;
+export const CALL_IN_RECEIPT = "Call-in mode: you called Covered";
+export const CALL_IN_SOURCE_LABEL = "Your call was real. Minh, Rosa and Grace were simulated, so no other phone rang.";
+/** After the call: Covered sends no texts, so the receipt opens with the six digits it reads out. */
+export const RECEIPT_CODE_LABEL = "Receipt code";
+export const RECEIPT_CODE_HINT = "After your call, enter the six digits Covered read to you.";
+export const RECEIPT_CODE_BUTTON = "Open my receipt";
+export const RECEIPT_CODE_SHORT = "The receipt code has six digits.";
+export const RECEIPT_CODE_WRONG = "No receipt has that code. Check the six digits; receipts are kept for 7 days.";
+export const RECEIPT_CODE_TRIES = "Too many wrong receipt codes today. Try again tomorrow.";
 export const CALL_IN_FINE_PRINT = "Call-in mode: you call Covered. It never calls you back and sends no texts. The access code comes from the team. Covered keeps your number only as a one-way hash, for the daily limits, and the call's words for 7 days.";
 
 /** The same words the server sends (src/web/try-routes.ts tryRefusalMessage); the server's own message wins when it sends one. */

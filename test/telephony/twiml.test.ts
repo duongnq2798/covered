@@ -23,6 +23,13 @@ describe("TwiML", () => {
     expect(xml).not.toContain("voice=");
   });
 
+  it("passes the names the call is about to the speech recognition; a comma inside a name cannot split it", () => {
+    const o = { wsUrl: "wss://h/relay", actionUrl: "https://h/a", greeting: "Hi", parameters: {}, voice: voiceFor("callout", loadConfig({})) };
+    expect(buildRelayTwiml({ ...o, hints: ["Lan", "Mrs. Alvarez", "Lan", " ", "Smith, Jr."] })).toContain('hints="Lan,Mrs. Alvarez,Smith Jr."');
+    expect(buildRelayTwiml({ ...o, hints: [] })).not.toContain("hints=");
+    expect(buildRelayTwiml(o)).not.toContain("hints=");
+  });
+
   it("adds a voice only when configured", () => {
     const xml = buildRelayTwiml({ wsUrl: "wss://h/relay", actionUrl: "https://h/a", greeting: "Hi", parameters: {}, voice: voiceFor("callout", loadConfig({ TTS_VOICE: "abc123" })) });
     expect(xml).toContain('voice="abc123"');

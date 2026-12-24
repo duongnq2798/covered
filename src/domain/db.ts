@@ -100,9 +100,10 @@ export function migrate(db: Db): void {
   // Try it by calling in (2026-12-18) widens the mode CHECK: a runs table from before is rebuilt, its rows kept.
   rebuildIfOld(db, "runs", "'call_in'");
   if (columns(db, "runs").length > 0) db.exec("CREATE INDEX IF NOT EXISTS runs_ip ON runs(ip_hash, created_at)");
-  addColumns(db, "runs", { mode: "TEXT NOT NULL DEFAULT 'text'", phone_hash: "TEXT", dial_error: "TEXT" });
+  addColumns(db, "runs", { mode: "TEXT NOT NULL DEFAULT 'text'", phone_hash: "TEXT", dial_error: "TEXT", receipt_code: "TEXT" });
   // Created here, not in schema.sql: on an old database schema.sql runs before this adds phone_hash, so the index would fail there.
   if (columns(db, "runs").includes("phone_hash")) db.exec("CREATE INDEX IF NOT EXISTS runs_phone ON runs(phone_hash, created_at)");
+  if (columns(db, "runs").includes("receipt_code")) db.exec("CREATE UNIQUE INDEX IF NOT EXISTS runs_receipt_code ON runs(receipt_code) WHERE receipt_code IS NOT NULL");
 }
 
 const depth = new WeakMap<Db, number>();

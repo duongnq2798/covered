@@ -210,7 +210,7 @@ describe("main.ts", () => {
       DB_PATH: tmpdir(), LOG_LEVEL: "info",
     };
     for (const k of ["PATH", "Path", "SystemRoot", "TEMP", "TMP"]) if (process.env[k]) env[k] = process.env[k]!;
-    const run = spawnSync(process.execPath, ["--import", "tsx", "src/main.ts"], { cwd: process.cwd(), env, encoding: "utf8", timeout: 20_000 });
+    const run = spawnSync(process.execPath, ["--import", "tsx", "src/main.ts"], { cwd: process.cwd(), env, encoding: "utf8", timeout: 80_000 }); // a cold disk can take 20 s to load the server
     const out = `${run.stdout}${run.stderr}`;
     expect(run.status).toBe(1);
     expect(out).toMatch(/PUBLIC_BASE_URL must be https/);
@@ -219,5 +219,5 @@ describe("main.ts", () => {
     expect(out).not.toContain("secret-token-0002");
     expect(out).not.toContain("ACsecretsid0001");
     expect(out).not.toMatch(/listening/);
-  }, 30_000);
+  }, 90_000);
 });

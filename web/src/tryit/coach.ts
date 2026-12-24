@@ -1,4 +1,4 @@
-import type { BoardState, Lane } from "@shared/board-reducer";
+import { bookedOn, type BoardState, type Lane } from "@shared/board-reducer";
 import { clockTime } from "../lib/format";
 
 const HOUR = 3_600_000;
@@ -23,19 +23,19 @@ export function quickReplies(board: BoardState | null): string[] {
 }
 
 export const COACH = {
-  partial: "Covered checks the rules before it agrees to part of a shift.",
+  partial: "Covered looks for someone to do the rest of the shift.",
   won: "That booking is real in this run: watch the Board.",
   declined: "Watch Covered move on to the next people.",
 } as const;
 
 /**
- * One hint under Minh's chat (spec §4), read only from the Board. "Booked" only once accept_shift has won: the lane is
+ * One hint under Minh's chat (spec §4), read only from the Board. "Booked" only once accept_shift or offer_partial has won: the lane is
  * won and the Board's receipt names this attempt. Quiet before Covered's offer, after the judge has answered it with
  * no outcome yet, and on a call that never connected or failed.
  */
 export function coachLine(board: BoardState, minh: Lane | null): string | null {
   if (!minh || !minh.answeredAt || minh.state === "failed") return null;
-  if (minh.state === "won" && board.receipt?.attemptId === minh.attemptId) return COACH.won;
+  if (minh.state === "won" && bookedOn(board.receipt, minh.attemptId)) return COACH.won;
   if (minh.state === "declined") return COACH.declined;
   if (minh.state === "partial" || board.partialOffers.some((o) => o.attemptId === minh.attemptId && o.status === "open")) return COACH.partial;
   if (minh.endedAt) return null;

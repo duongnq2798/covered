@@ -107,7 +107,7 @@ export async function runCampaignSim(o: SimOptions): Promise<SimResult> {
 
   // eslint-disable-next-line prefer-const
   let coordinator: CampaignCoordinator;
-  const registry = new ToolRegistry(candidateTools({ actions: { accept: (i) => coordinator.accept(i), decline: (i) => coordinator.decline(i), partial: (i) => coordinator.partial(i), optOut: (i) => coordinator.optOut(i) } }));
+  const registry = new ToolRegistry(candidateTools({ tz, actions: { accept: (i) => coordinator.accept(i), decline: (i) => coordinator.decline(i), partial: (i) => coordinator.partial(i), optOut: (i) => coordinator.optOut(i) } }));
   /** A SIM conversation that fails is reported, and its call is ended so the run still settles. */
   const laneErrors: string[] = [];
   const failLane = (attemptId: string, err: unknown) => {

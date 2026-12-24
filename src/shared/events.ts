@@ -78,6 +78,9 @@ export interface ApprovalNeededView {
   reasons: string[];
 }
 
+/** One person's hours of a shift two people cover together. */
+export interface ShiftPart { caregiverId: string; firstName: string; attemptId: string; startAt: string; endAt: string }
+
 export type EventBody =
   | { type: "campaign.created"; shift: ShiftHero; callout: CalloutHero; rulesVersion: number; mode: ApprovalModeName; escalateAt: string; tz: string; source?: CampaignSource }
   | { type: "campaign.ranked"; candidates: CandidateView[]; excluded: ExcludedView[]; needsApproval: ApprovalNeededView[] }
@@ -94,9 +97,9 @@ export type EventBody =
   | { type: "offer.partial"; attemptId: string; offerId: string; caregiverId: string; firstName: string; startAt: string; endAt: string }
   | { type: "campaign.pending_approval"; attemptId: string | null; caregiverId: string; firstName: string; holdUntil: string; onTimeout: "book" | "keep_waiting" }
   | { type: "campaign.hold_released"; caregiverId: string; firstName: string; reason: string }
-  | { type: "shift.filled"; caregiverId: string; firstName: string; attemptId: string | null; bookingId: string; via: FilledVia }
+  | { type: "shift.filled"; caregiverId: string; firstName: string; attemptId: string | null; bookingId: string; via: FilledVia; /** Two part offers cover the shift, in time order; the fields above are the first person's. */ parts?: ShiftPart[] }
   | { type: "campaign.escalated"; reason: EscalationReason }
-  | { type: "campaign.partial_pending"; offerIds: string[] }
+  | { type: "campaign.partial_pending"; offerIds: string[]; /** Two of the offers cover the whole shift between them: who, in time order. */ together?: string[] }
   | { type: "campaign.unfilled"; reason: "shift_started" }
   | { type: "campaign.cancelled"; by?: "caller" | "scheduler" | "system"; reason?: string }
   | { type: "campaign.handed_off"; to: string }

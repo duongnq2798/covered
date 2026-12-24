@@ -6,6 +6,7 @@ import { Glyph } from "../ui/glyph";
 import { cleanUntrusted, UntrustedText } from "../ui/untrusted-text";
 import { humanDuration, keepNumberWithUnit } from "../words/vocabulary";
 import s from "./panels.module.css";
+import { bookedNames } from "./booking-facts";
 
 /** "…at 5:02 a.m." already ends the sentence: never print "a.m..". */
 const sentence = (t: string) => (t.endsWith(".") ? t : `${t}.`);
@@ -37,10 +38,15 @@ export function ReceiptCard({ board, headingRef }: { board: BoardState; headingR
   return (
     <section className={s.receipt} aria-labelledby="receipt-heading" data-receipt="">
       <h2 id="receipt-heading" tabIndex={-1} ref={headingRef}>
-        <Glyph name="check" size={20} />{`Booked: ${cleanUntrusted(r.firstName, 40)} for ${cleanUntrusted(board.shift.clientName, 60)}`}
+        <Glyph name="check" size={20} />{`Booked: ${bookedNames(r)} for ${cleanUntrusted(board.shift.clientName, 60)}`}
       </h2>
       <p className={s.lead}>{keepNumberWithUnit(sentence(`Booked at ${clockTime(r.bookedAt, board.tz)}${after}`))}</p>
-      <p className={s.sub}>{`${VIA[r.via]}.`}</p>
+      {r.parts ? (
+        <ul className={s.sub} aria-label="Who does which hours">
+          {r.parts.map((p) => <li key={p.attemptId}>{`${cleanUntrusted(p.firstName, 40)}, ${clockTime(p.startAt, board.tz)}–${clockTime(p.endAt, board.tz)}`}</li>)}
+        </ul>
+      ) : null}
+      <p className={s.sub}>{r.parts ? "Booked automatically: their hours cover the whole shift." : `${VIA[r.via]}.`}</p>
       {board.followups.length > 0 ? (
         <>
           <h3>Next</h3>

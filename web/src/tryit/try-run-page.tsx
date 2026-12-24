@@ -92,7 +92,7 @@ export function TryRunPage({ runId, deps, fetchImpl }: { runId: string; deps?: S
       </span>
     );
     // A run's campaign is always "sim" (spec 2026-12-12 §3.4), so the Board never says "Real calls" here. A phone run's shift
-    // card says which call is real; its lane tags keep "sim" (Rosa and Grace are played by AI).
+    // card says which call is real; its lane tags keep "sim" (Rosa and Grace follow a script).
     boardBody = (
       <ErrorBoundary heading={phoneIsH1 ? undefined : "The Board"} title="This Board can't be drawn" hint="Something in the run's data is unusable. The next update may fix it." code="board_render_failed" resetKey={board} retry>
         <BoardView board={board} now={now} snapping={snapping} source="sim" sourceLabel={phoneMode ? PHONE_SOURCE_LABEL : undefined} campaignId={board.campaignId ?? ""} connection={connection} rawEvents={false} />

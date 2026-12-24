@@ -250,7 +250,9 @@ export class FollowupDispatcher {
     const r = this.d.db.prepare(`SELECT w.first_name AS winner, cl.display_name AS client, s.start_at AS startAt
       FROM campaigns c JOIN shifts s ON s.id = c.shift_id JOIN clients cl ON cl.id = s.client_id JOIN caregivers w ON w.id = c.filled_by
       WHERE c.id = ?`).get(row.campaignId) as { winner: string; client: string; startAt: string } | undefined;
-    return r ? callbackNewsVi({ toName: row.toName, winner: r.winner, client: r.client, startAt: r.startAt, tz: this.d.config.AGENCY_TZ }) : null;
+    const shared = this.d.db.prepare("SELECT g.first_name AS n FROM shift_parts p JOIN caregivers g ON g.id = p.caregiver_id WHERE p.campaign_id = ? ORDER BY p.start_at").all(row.campaignId) as { n: string }[];
+    const winner = shared.length ? shared.map((p) => p.n).join(" và ") : r?.winner;
+    return r && winner ? callbackNewsVi({ toName: row.toName, winner, client: r.client, startAt: r.startAt, tz: this.d.config.AGENCY_TZ }) : null;
   }
 
   /**

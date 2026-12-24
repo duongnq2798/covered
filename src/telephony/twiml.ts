@@ -11,9 +11,13 @@ export function xmlEscape(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** `preamble`: a line said before the relay connects (Try it call-in: who the judge plays), in the relay's language. */
-export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting: string; parameters: Record<string, string>; voice: RelayVoice; preamble?: string }): string {
+/**
+ * `preamble`: a line said before the relay connects (Try it call-in: who the judge plays), in the relay's language.
+ * `hints`: names the caller is likely to say, so the speech recognition expects them. A comma separates two hints.
+ */
+export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting: string; parameters: Record<string, string>; voice: RelayVoice; preamble?: string; hints?: readonly string[] }): string {
   const v = o.voice;
+  const hints = [...new Set((o.hints ?? []).map((h) => h.replace(/,/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean))].join(",");
   const attrs: [string, string][] = [
     ["url", o.wsUrl],
     ["welcomeGreeting", o.greeting],
@@ -26,6 +30,7 @@ export function buildRelayTwiml(o: { wsUrl: string; actionUrl: string; greeting:
     ...(v.voice ? ([["voice", v.voice]] as [string, string][]) : []),
     ["transcriptionProvider", v.transcriptionProvider],
     ...(v.partialPrompts ? ([["partialPrompts", "true"]] as [string, string][]) : []),
+    ...(hints ? ([["hints", hints]] as [string, string][]) : []),
   ];
   const attrText = attrs.map(([k, val]) => `${k}="${xmlEscape(val)}"`).join(" ");
   const params = Object.entries(o.parameters)

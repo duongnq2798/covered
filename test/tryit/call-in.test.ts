@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../src/config.js";
-import { callInCodeMatches, callInNumber, codePromptTwiml, keypadForm, spokenForm, sayAndHangUpTwiml } from "../../src/tryit/call-in.js";
+import { callInCodeMatches, callInNumber, codePromptTwiml, keypadForm, receiptLine, spokenForm, sayAndHangUpTwiml } from "../../src/tryit/call-in.js";
 import { voiceFor } from "../../src/relay/voices.js";
 
 const VOICE = voiceFor("callout", loadConfig({}));
@@ -31,6 +31,12 @@ describe("the access code, by keypad or by voice", () => {
     expect(callInCodeMatches({ speech: "Covered 2026." }, "Covered-2026")).toBe(true);
     expect(callInCodeMatches({ speech: "covered 2025" }, "Covered-2026")).toBe(false);
     expect(callInCodeMatches({ speech: "   " }, "Covered-2026")).toBe(false);
+  });
+});
+
+describe("the receipt code, said on the call", () => {
+  it("comes in two groups of three, twice, so it can be written down", () => {
+    expect(receiptLine("191831")).toBe("Your receipt is on the Covered site, under Try it. It has a six-digit code: 1, 9, 1, then 8, 3, 1. Once more: 1, 9, 1, then 8, 3, 1. Goodbye.");
   });
 });
 

@@ -3,6 +3,7 @@ import type { CampaignCoordinator } from "../../coordination/campaign.js";
 import { dayWord, spokenLength, spokenTime } from "../../coordination/lines.js";
 import { candidateOffer, openingGreeting } from "../../conversation/lane-lines.js";
 import type { Repo } from "../../domain/repo.js";
+import { localIso } from "../../rules/time.js";
 import { candidateContext, candidateSystemPrompt } from "../../llm/prompts/candidate.js";
 import { RelayLane } from "../../relay/relay-lane.js";
 import { candidateTools } from "../../tools/candidate.js";
@@ -19,7 +20,7 @@ export function candidateKit(d: { repo: Repo; config: Config; coordinator: Campa
   demoLine?: (attemptId: string) => string | null }): RoleKit {
   const c = d.coordinator;
   const tools = new ToolRegistry([
-    ...candidateTools({ actions: { accept: (i) => c.accept(i), decline: (i) => c.decline(i), partial: (i) => c.partial(i), optOut: (i) => c.optOut(i) } }),
+    ...candidateTools({ tz: d.config.AGENCY_TZ, actions: { accept: (i) => c.accept(i), decline: (i) => c.decline(i), partial: (i) => c.partial(i), optOut: (i) => c.optOut(i) } }),
     endCallTool(),
   ]);
   const system = candidateSystemPrompt(d.config.AGENCY_NAME);
@@ -45,6 +46,7 @@ export function candidateKit(d: { repo: Repo; config: Config; coordinator: Campa
         // The end and the length too, so "how long is the visit?" gets a true answer rather than "I don't know".
         context: candidateContext({
           firstName: a.firstName, client: shift.clientName, when, until: spokenTime(shift.endAt, tz), length: spokenLength(shift.startAt, shift.endAt),
+          hours: `${localIso(new Date(shift.startAt), tz)} to ${localIso(new Date(shift.endAt), tz)}`,
           reasons: a.rankReasons, scheduler: d.repo.schedulerName(call.sandboxId), reoffer: a.reoffer,
         }),
         hooks: {

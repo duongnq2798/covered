@@ -79,6 +79,8 @@ export function acceptShift(db: Db, i: { campaignId: string; caregiverId: string
   return inTransaction(db, (): AcceptOutcome => {
     const c = campaignRow(db, i.campaignId);
     if (c.booking_id) {
+      const part = db.prepare("SELECT 1 FROM shift_parts WHERE campaign_id = ? AND caregiver_id = ?").get(i.campaignId, i.caregiverId);
+      if (part) return { kind: "won", bookingId: String(c.booking_id), alreadyBooked: true };
       return c.filled_by === i.caregiverId
         ? { kind: "won", bookingId: String(c.booking_id), alreadyBooked: true }
         : { kind: "lost", winnerFirstName: firstName(db, c.filled_by) };
@@ -119,6 +121,36 @@ export function acceptShift(db: Db, i: { campaignId: string; caregiverId: string
     db.prepare("UPDATE caregivers SET weekly_hours_scheduled = weekly_hours_scheduled + ? WHERE id = ?").run(hours, i.caregiverId);
     if (i.attemptId) db.prepare("UPDATE attempts SET status = 'accepted' WHERE id = ?").run(i.attemptId);
     return { kind: "won", bookingId, alreadyBooked: false };
+  });
+}
+
+/**
+ * Two people share the shift (their part offers cover it): both are re-validated under the pinned rules and the shift is
+ * compare-and-set once, in one transaction. Null, with nothing written, when it can't be booked without the scheduler: a hold,
+ * a rule that says no or needs approval, "confirm every booking", or a shift that is no longer open. The rules are checked for
+ * the whole shift, so a split never books someone who could not have taken all of it.
+ */
+export function bookSplit(db: Db, i: { campaignId: string; parts: readonly { caregiverId: string; attemptId: string; startAt: string; endAt: string }[]; now: Date; tz: string }): { bookingId: string } | null {
+  return inTransaction(db, () => {
+    const c = campaignRow(db, i.campaignId);
+    if (c.booking_id || c.held_for || !ACTIVE_CAMPAIGN_STATUSES.includes(c.status as CampaignStatus)) return null;
+    for (const p of i.parts) {
+      const v = validate(db, c, p.caregiverId, i.now, i.tz);
+      if (v.kind !== "ok" || v.trace.eligibility !== "eligible" || v.policies.approval.mode !== "auto") return null;
+    }
+    const nowIso = i.now.toISOString();
+    const first = i.parts[0]!;
+    const cas = db.prepare("UPDATE shifts SET status = 'covered', assignee_id = ?, covered_at = ? WHERE id = ? AND status = 'open'").run(first.caregiverId, nowIso, String(c.shift_id));
+    if (Number(cas.changes) !== 1) return null;
+    const bookingId = `bk_${randomUUID()}`;
+    db.prepare("UPDATE campaigns SET status = 'FILLED', filled_at = ?, filled_by = ?, booking_id = ? WHERE id = ?").run(nowIso, first.caregiverId, bookingId, i.campaignId);
+    for (const p of i.parts) {
+      db.prepare("INSERT INTO shift_parts (shift_id, campaign_id, caregiver_id, attempt_id, start_at, end_at) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(String(c.shift_id), i.campaignId, p.caregiverId, p.attemptId, p.startAt, p.endAt);
+      db.prepare("UPDATE caregivers SET weekly_hours_scheduled = weekly_hours_scheduled + ? WHERE id = ?").run((Date.parse(p.endAt) - Date.parse(p.startAt)) / 3_600_000, p.caregiverId);
+      db.prepare("UPDATE attempts SET status = 'accepted' WHERE id = ?").run(p.attemptId);
+    }
+    return { bookingId };
   });
 }
 

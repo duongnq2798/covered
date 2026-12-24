@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { acceptShift, approveHold, heldIneligibility, holdOnTimeout, releaseHold, type AcceptOutcome, type ApproveOutcome, type CandidateAcceptOutcome } from "../domain/booking.js";
+import { acceptShift, approveHold, bookSplit, heldIneligibility, holdOnTimeout, releaseHold, type AcceptOutcome, type ApproveOutcome, type CandidateAcceptOutcome } from "../domain/booking.js";
 import type { Db } from "../domain/db.js";
 import { OffersLedger, weekKey } from "../domain/fairness.js";
 import { loadEvalFacts } from "../domain/facts-loader.js";
@@ -15,11 +15,12 @@ import { escalationDeadline, resolvePolicies, type Policies } from "../rules/pol
 import { optOutRule, proposalFromDecline, type AvailabilityChange } from "../rules/proposals.js";
 import { hhmm } from "../rules/time.js";
 import { foldEvents, LIVE_LANE_STATES, type BoardState, type Lane, type LaneState } from "../shared/board-reducer.js";
-import { LOST_RACE_REASON, SYSTEM_CANCEL_SHIFT_ENDED, type CampaignSource, type EscalationReason, type EventBody, type FilledVia, type NewEvent } from "../shared/events.js";
+import { LOST_RACE_REASON, SYSTEM_CANCEL_SHIFT_ENDED, type CampaignSource, type EscalationReason, type EventBody, type FilledVia, type NewEvent, type ShiftPart } from "../shared/events.js";
 import type { Dialer, DialEndResult } from "../telephony/dialer.js";
 import type { Clock, Timer } from "./clock.js";
 import type { EventStore } from "./events.js";
 import { dayWord, lines, spokenTime } from "./lines.js";
+import { splitWith, type Hours } from "./split.js";
 
 /** The conversation on a connected candidate lane (the SIM stand-in now, the relay session in Plan 2b). */
 export interface LaneConversation {
@@ -116,6 +117,11 @@ async function waitAtMost(p: Promise<unknown>, ms: number): Promise<void> {
  * writes its state change and events in one transaction; side effects (dial, hang up, wrap up) run after commit;
  * timers are derived from the same state, so a new coordinator on the same database carries on (spec §6.7).
  */
+/** What came of a part offer: `booked` and `needed` are this person's hours; `auto` is false when the scheduler confirms every booking. */
+export type PartialResult =
+  | { ok: true; offerId: string; auto: boolean; booked: Hours | null; needed: Hours | null }
+  | { ok: false; error: "outside_shift" | "whole_shift" | "not_open" };
+
 /** What a decline really did (see `decline`). `recorded` is true only when the caregiver's no took effect. */
 export interface DeclineResult {
   result: "declined" | "hold_withdrawn" | "already_booked" | "noted";
@@ -388,7 +394,12 @@ export class CampaignCoordinator {
     const open = board.partialOffers.filter((o) => o.status === "open");
     if (open.length > 0) {
       if (row.status !== "PARTIAL_PENDING") {
-        emit({ type: "campaign.partial_pending", offerIds: open.map((o) => o.offerId) });
+        const pair = open.flatMap((o, n) => {
+          const split = splitWith(board.shift!, o, open.slice(n + 1));
+          return split?.kind === "covers" ? [[o, split.other].sort((x, y) => Date.parse(x.startAt) - Date.parse(y.startAt)).map((x) => x.firstName)] : [];
+        })[0];
+        emit({ type: "campaign.partial_pending", offerIds: open.map((o) => o.offerId), ...(pair ? { together: pair } : {}) });
+        emit({ type: "callout.update", text: lines.partOnly(this.repo.schedulerName(row.sandboxId)) });
         this.d.db.prepare("UPDATE campaigns SET status = 'PARTIAL_PENDING' WHERE id = ?").run(row.id);
       }
     } else if (!board.escalation) {
@@ -705,7 +716,8 @@ export class CampaignCoordinator {
         tx.emit({ type: "attempt.outcome", attemptId: i.attemptId, outcome: "declined", reason: i.reason });
         this.d.db.prepare("UPDATE attempts SET status = 'declined', decline_reason = ? WHERE id = ?").run(i.reason, i.attemptId);
         result = "hold_withdrawn";
-      } else if (!lane || LIVE_LANE_STATES.includes(lane.state)) {
+      } else if (!lane || LIVE_LANE_STATES.includes(lane.state) || (lane.state === "partial" && !isTerminalStatus(tx.row.status))) {
+        this.withdrawOffer(a);
         tx.emit({ type: "attempt.outcome", attemptId: i.attemptId, outcome: "declined", reason: i.reason });
         this.d.db.prepare("UPDATE attempts SET status = 'declined', decline_reason = ? WHERE id = ?").run(i.reason, i.attemptId);
         result = "declined";
@@ -729,28 +741,54 @@ export class CampaignCoordinator {
     return out;
   }
 
-  /** The candidate can do part of the shift: recorded as an offer for the scheduler. */
-  async partial(i: { attemptId: string; startAt: string; endAt: string }): Promise<{ ok: true; offerId: string } | { ok: false; error: "outside_shift" | "not_open" }> {
+  /**
+   * The candidate can do part of the shift. If it and someone else's open offer cover the shift, both are booked (`booked`: this
+   * person's hours); if other hours would close the gap, `needed` says which, to ask while they are on the line. New hours on
+   * the same call replace the earlier ones. Whatever is left when nobody else can be called goes to the scheduler.
+   */
+  async partial(i: { attemptId: string; startAt: string; endAt: string }): Promise<PartialResult> {
     const a = this.attempt(i.attemptId);
-    const out = await this.transact(a.campaignId, (tx) => {
+    const out = await this.transact(a.campaignId, (tx): PartialResult => {
       const shift = tx.board.shift;
       const s = Date.parse(i.startAt);
       const e = Date.parse(i.endAt);
       const lane = this.lane(tx.board, i.attemptId);
-      if (!shift || isTerminalStatus(tx.row.status) || (lane && !LIVE_LANE_STATES.includes(lane.state))) return { ok: false as const, error: "not_open" as const };
-      if (!(s < e) || s < Date.parse(shift.startAt) || e > Date.parse(shift.endAt)) return { ok: false as const, error: "outside_shift" as const };
+      const open = !lane || LIVE_LANE_STATES.includes(lane.state) || (lane.state === "partial" && !lane.endedAt);
+      if (!shift || isTerminalStatus(tx.row.status) || !open) return { ok: false, error: "not_open" };
+      if (!(s < e) || s < Date.parse(shift.startAt) || e > Date.parse(shift.endAt)) return { ok: false, error: "outside_shift" };
+      if (s === Date.parse(shift.startAt) && e === Date.parse(shift.endAt)) return { ok: false, error: "whole_shift" };
       const offerId = `po_${randomUUID()}`;
-      const startAt = new Date(s).toISOString();
-      const endAt = new Date(e).toISOString();
+      const mine = { startAt: new Date(s).toISOString(), endAt: new Date(e).toISOString() };
+      this.withdrawOffer(a);
       this.d.db.prepare("INSERT INTO partial_offers (id, campaign_id, caregiver_id, start_at, end_at, status) VALUES (?, ?, ?, ?, ?, 'open')")
-        .run(offerId, a.campaignId, a.caregiverId, startAt, endAt);
+        .run(offerId, a.campaignId, a.caregiverId, mine.startAt, mine.endAt);
       this.d.db.prepare("UPDATE attempts SET status = 'partial' WHERE id = ?").run(i.attemptId);
-      tx.emit({ type: "attempt.outcome", attemptId: i.attemptId, outcome: "partial", reason: `${hhmm(new Date(startAt), this.d.tz)}–${hhmm(new Date(endAt), this.d.tz)}` });
-      tx.emit({ type: "offer.partial", attemptId: i.attemptId, offerId, caregiverId: a.caregiverId, firstName: this.firstName(a.caregiverId), startAt, endAt });
-      return { ok: true as const, offerId };
+      tx.emit({ type: "attempt.outcome", attemptId: i.attemptId, outcome: "partial", reason: `${hhmm(new Date(mine.startAt), this.d.tz)}–${hhmm(new Date(mine.endAt), this.d.tz)}` });
+      tx.emit({ type: "offer.partial", attemptId: i.attemptId, offerId, caregiverId: a.caregiverId, firstName: this.firstName(a.caregiverId), ...mine });
+
+      const auto = this.policies(tx.row).approval.mode === "auto";
+      const others = tx.board.partialOffers.filter((o) => o.status === "open" && o.caregiverId !== a.caregiverId);
+      const split = splitWith(shift, mine, others);
+      if (split?.kind === "covers") {
+        const parts = [
+          { caregiverId: split.other.caregiverId, attemptId: split.other.attemptId, startAt: split.other.startAt, endAt: split.other.endAt },
+          { caregiverId: a.caregiverId, attemptId: i.attemptId, ...split.mine },
+        ].map((p) => ({ ...p, firstName: this.firstName(p.caregiverId) })).sort((x, y) => Date.parse(x.startAt) - Date.parse(y.startAt));
+        const booked = bookSplit(this.d.db, { campaignId: a.campaignId, parts, now: tx.now, tz: this.d.tz });
+        if (booked) {
+          this.filled(tx, { caregiverId: parts[0]!.caregiverId, attemptId: parts[0]!.attemptId, bookingId: booked.bookingId, via: "auto", parts, onTheLine: a.caregiverId });
+          return { ok: true, offerId, auto, booked: split.mine, needed: null };
+        }
+      }
+      return { ok: true, offerId, auto, booked: null, needed: split?.kind === "gap" ? split.needed : null };
     });
     await this.followUp(a.campaignId);
     return out;
+  }
+
+  /** New hours, a "no" or an opt-out: the hours offered earlier no longer stand, so they can never be booked. */
+  private withdrawOffer(a: { campaignId: string; caregiverId: string }): void {
+    this.d.db.prepare("UPDATE partial_offers SET status = 'superseded' WHERE campaign_id = ? AND caregiver_id = ? AND status = 'open'").run(a.campaignId, a.caregiverId);
   }
 
   /** "Stop calling me about shifts": takes effect at once (spec §5.6 exception) and is recorded as an applied rule. */
@@ -765,7 +803,8 @@ export class CampaignCoordinator {
       const version = this.rules.change({ sandboxId: tx.row.sandboxId, upsert: [rule], author: "caregiver", note: sentence, now: tx.now });
       this.proposals.recordApplied({ sandboxId: tx.row.sandboxId, source: "opt_out", rule, sentence, caregiverId: a.caregiverId, campaignId: a.campaignId, version, now: tx.now });
       const lane = this.lane(tx.board, i.attemptId);
-      if (!lane || LIVE_LANE_STATES.includes(lane.state)) {
+      if (!lane || LIVE_LANE_STATES.includes(lane.state) || (lane.state === "partial" && !isTerminalStatus(tx.row.status))) {
+        this.withdrawOffer(a);
         tx.emit({ type: "attempt.outcome", attemptId: i.attemptId, outcome: "opted_out", reason: null });
         this.d.db.prepare("UPDATE attempts SET status = 'opted_out' WHERE id = ?").run(i.attemptId);
       }
@@ -858,28 +897,39 @@ export class CampaignCoordinator {
    * callback (spec §5.5). An auto booking needs no replacement call: that caregiver heard "booked" on the line.
    * Lanes are wrapped up by decide().
    */
-  private filled(tx: Tx, i: { caregiverId: string; attemptId: string | null; bookingId: string; via: FilledVia }): void {
+  private filled(tx: Tx, i: { caregiverId: string; attemptId: string | null; bookingId: string; via: FilledVia;
+    /** A split shift, in time order, and the one of them who hears it on the line now: the other gets a call. */
+    parts?: ShiftPart[]; onTheLine?: string }): void {
     const winner = this.firstName(i.caregiverId);
-    tx.emit({ type: "shift.filled", caregiverId: i.caregiverId, firstName: winner, attemptId: i.attemptId, bookingId: i.bookingId, via: i.via });
+    tx.emit({ type: "shift.filled", caregiverId: i.caregiverId, firstName: winner, attemptId: i.attemptId, bookingId: i.bookingId, via: i.via, ...(i.parts ? { parts: i.parts } : {}) });
     // Partial offers are no longer needed; shift.filled marks them superseded on the Board too (minor 9).
     this.d.db.prepare("UPDATE partial_offers SET status = 'superseded' WHERE campaign_id = ? AND status = 'open'").run(tx.row.id);
     const shift = tx.board.shift!;
     const time = spokenTime(shift.startAt, this.d.tz);
-    tx.emit({ type: "callout.update", text: lines.covering(winner, shift.clientName, time) });
+    const day = dayWord(shift.startAt, tx.now, this.d.tz);
+    const said = (iso: string) => spokenTime(iso, this.d.tz);
+    const [one, two] = i.parts ?? [];
+    const split = one && two ? { first: one.firstName, from: said(one.startAt), handover: said(two.startAt), second: two.firstName, until: said(two.endAt) } : null;
+    tx.emit({ type: "callout.update", text: split ? lines.coveringSplit(split, shift.clientName) : lines.covering(winner, shift.clientName, time) });
+    for (const p of i.parts ?? []) {
+      if (p.caregiverId === i.onTheLine) continue;
+      tx.emit({ type: "followup.planned", kind: "replacement", to: p.firstName, toId: p.caregiverId, line: lines.partBooked(p.firstName, shift.clientName, day, said(p.startAt), said(p.endAt)) });
+    }
     if (i.via !== "auto") {
-      const line = lines.replacement(winner, this.repo.schedulerName(tx.row.sandboxId), shift.clientName, dayWord(shift.startAt, tx.now, this.d.tz), time, i.via);
+      const line = lines.replacement(winner, this.repo.schedulerName(tx.row.sandboxId), shift.clientName, day, time, i.via);
       tx.emit({ type: "followup.planned", kind: "replacement", to: winner, toId: i.caregiverId, line });
     }
     const policies = this.policies(tx.row);
     if (policies.family.enabled && policies.family.contactId) {
       const contact = this.d.db.prepare("SELECT name FROM client_contacts WHERE id = ? AND client_id = ?").get(policies.family.contactId, shift.clientId) as { name: string } | undefined;
       if (contact) {
-        const line = lines.family(this.firstName(tx.row.calloutCaregiverId), winner, shift.clientName, dayWord(shift.startAt, tx.now, this.d.tz), time);
+        const callout = this.firstName(tx.row.calloutCaregiverId);
+        const line = split ? lines.familySplit(callout, split, shift.clientName, day) : lines.family(callout, winner, shift.clientName, day, time);
         tx.emit({ type: "followup.planned", kind: "family", to: contact.name, toId: policies.family.contactId, line });
       }
     }
     if (tx.row.followupPreference === "callback") {
-      tx.emit({ type: "followup.planned", kind: "callback", to: this.firstName(tx.row.calloutCaregiverId), toId: tx.row.calloutCaregiverId, line: lines.callback(winner, shift.clientName, time) });
+      tx.emit({ type: "followup.planned", kind: "callback", to: this.firstName(tx.row.calloutCaregiverId), toId: tx.row.calloutCaregiverId, line: split ? lines.callbackSplit(split, shift.clientName) : lines.callback(winner, shift.clientName, time) });
     }
   }
 
@@ -970,8 +1020,9 @@ export class CampaignCoordinator {
     }
   }
 
+  /** A part offer is still being talked about until that call ends: they may yet take the hours that are missing. */
   private undecided(l: Lane): boolean {
-    return !l.endedAt && LIVE_LANE_STATES.includes(l.state);
+    return !l.endedAt && (LIVE_LANE_STATES.includes(l.state) || l.state === "partial");
   }
 
   private lane(board: BoardState, attemptId: string): Lane | undefined {

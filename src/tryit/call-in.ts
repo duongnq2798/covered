@@ -85,12 +85,24 @@ export const CALL_IN_REFUSED: Record<"phone_off" | "code_tries" | "bad_code" | "
   busy: "A few people are trying the demo right now. Please call again in a minute. Goodbye.",
 };
 
+/** Said whenever the caller has been quiet for a while during the search: they were told to stay on the line. */
+export const CALL_IN_HOLD = "I'm still on the phone with them. Please stay on the line.";
 /** Said when Covered closes the call: after the outcome, or when the run's own limit ends it. */
-export const CALL_IN_DONE = "That's the end of this demo. Thanks for trying Covered. Goodbye.";
+export const CALL_IN_DONE = "That's the end of this demo.";
+/**
+ * Covered sends no texts, so the receipt's code is said, twice, in two groups of three: read straight through, six digits
+ * went by in a second and a half (recorded test call, 2026-12-23).
+ */
+export const receiptLine = (code: string): string => {
+  const group = (part: string) => part.split("").join(", ");
+  const digits = `${group(code.slice(0, 3))}, then ${group(code.slice(3))}`;
+  return `Your receipt is on the Covered site, under Try it. It has a six-digit code: ${digits}. Once more: ${digits}. Goodbye.`;
+};
+const NO_RECEIPT = "Thanks for trying Covered. Goodbye.";
 export const CALL_IN_LIMIT = { time_limit: "This demo has reached its time limit, so I'm ending the call. Goodbye.", spend_cap: "This demo has reached its spending limit, so I'm ending the call. Goodbye." } as const;
 
 /** Board states after which nothing more happens in a run's campaign: the caller hears the last line, then the call ends. */
-const SETTLED = ["FILLED", "ESCALATED", "UNFILLED", "CANCELLED", "HANDED_OFF"];
+const SETTLED = ["FILLED", "ESCALATED", "PARTIAL_PENDING", "UNFILLED", "CANCELLED", "HANDED_OFF"];
 
 interface Line { engine: ConversationEngine; control: SessionControl; stop: (() => void) | null }
 
@@ -106,6 +118,10 @@ export class CallInDesk {
     events: EventStore; board: (campaignId: string) => BoardState; onError: (err: unknown, where: string) => void;
     /** Test hook: how often, and for how long, a closing line waits for Covered's turn to finish. */
     poll?: { everyMs: number; maxMs: number };
+    /** The code of this run's receipt, said last. */
+    receiptCode?: (sandboxId: string) => string | null;
+    /** The closing words as they are said, without the code: they are part of the receipt's conversation. */
+    onClosing?: (sandboxId: string, words: string) => void;
   }) {}
 
   /** The judge's call has its engine. Returns the detach for when the engine is disposed. */
@@ -127,16 +143,17 @@ export class CallInDesk {
     if (!line || line.stop) return;
     if (SETTLED.includes(this.d.board(campaignId).status)) {
       line.stop = () => {};
-      this.closeWhenIdle(line, CALL_IN_DONE, "try_done");
+      this.closeWhenIdle(sandboxId, line, "", "try_done");
       return;
     }
+    line.control.holdWith?.(CALL_IN_HOLD);
     line.stop = this.d.events.subscribe((e) => {
       if (e.type !== "callout.update") return;
       const text = e.text;
       // Never inside the event's own commit.
       queueMicrotask(() => {
         if (this.lines.get(sandboxId) !== line) return;
-        if (SETTLED.includes(this.d.board(campaignId).status)) this.closeWhenIdle(line, `${text} ${CALL_IN_DONE}`, "try_done");
+        if (SETTLED.includes(this.d.board(campaignId).status)) this.closeWhenIdle(sandboxId, line, text, "try_done");
         else line.engine.speakLine(text);
       });
     }, { campaignId });
@@ -145,19 +162,23 @@ export class CallInDesk {
   /** The run ended on its own limit: the call is closed with that reason. */
   close(sandboxId: string, words: string): void {
     const line = this.lines.get(sandboxId);
-    if (line) this.closeWhenIdle(line, words, "try_ended");
+    if (line) this.closeWhenIdle(sandboxId, line, words, "try_ended");
   }
 
   isOpen(sandboxId: string): boolean { return this.lines.has(sandboxId); }
 
   /** closeWith cuts a turn short: wait (bounded) until Covered has finished what it is saying. */
-  private closeWhenIdle(line: Line, words: string, reason: string): void {
+  private closeWhenIdle(sandboxId: string, line: Line, news: string, reason: "try_done" | "try_ended"): void {
     const { everyMs, maxMs } = this.d.poll ?? { everyMs: 100, maxMs: 20_000 };
+    const code = reason === "try_done" ? this.d.receiptCode?.(sandboxId) ?? null : null;
+    const said = reason === "try_done" ? [news, CALL_IN_DONE].filter(Boolean).join(" ") : news;
+    const words = reason === "try_done" ? `${said} ${code ? receiptLine(code) : NO_RECEIPT}` : said;
     const t0 = Date.now();
     const tick = () => {
       try {
         if (line.engine.busy && Date.now() - t0 < maxMs) { setTimeout(tick, everyMs).unref?.(); return; }
         line.control.closeWith(words, reason);
+        this.d.onClosing?.(sandboxId, said);
       } catch (err) { this.d.onError(err, "call-in close"); }
     };
     tick();

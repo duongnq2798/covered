@@ -41,6 +41,12 @@ export function codeMatches(given: string, expected: string): boolean {
   return given.length > 0 && timingSafeEqual(a, b);
 }
 
+/** The codes a judge may give: the access code and, when set, the short one for a phone keypad. */
+export const accessCodes = (c: Config): string[] => [c.TRY_PHONE_ACCESS_CODE, c.TRY_PHONE_KEYPAD_CODE].filter((x): x is string => Boolean(x));
+
+/** Whether any code matches; every one is compared, so the time taken does not tell which. */
+export const anyCode = (codes: readonly string[], matches: (code: string) => boolean): boolean => codes.map(matches).includes(true);
+
 /** Numbers a judge may never give: the agency's own line and the owner's demo phones. */
 export function refusedNumbers(c: Config): string[] {
   return [c.TWILIO_PHONE_NUMBER, c.DEMO_CALLER_PHONE, c.DEMO_PHONE_MINH, c.DEMO_PHONE_ROSA, c.DEMO_PHONE_GRACE, c.DEMO_PHONE_DANA, c.DEMO_PHONE_SOFIA]
