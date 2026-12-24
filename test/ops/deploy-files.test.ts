@@ -87,11 +87,11 @@ describe("the public copy (owner, 2026-12-13)", () => {
   // Read from the file, not from git: the same test runs in the public copy, which has no research/ to list.
   const attributes = () => read(".gitattributes").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
-  it("git archive, which builds it, leaves out the competition research and the promo-code request", () => {
+  it("git archive, which builds it, leaves out the internal working notes", () => {
     expect(attributes()).toEqual(expect.arrayContaining(["research export-ignore", "research/** export-ignore", "docs/PROMO_CODE_REQUEST.md export-ignore"]));
   });
 
-  it("leaves out the Track 2 entry's design and the shared schedule, nothing else, and keeps the license", () => {
+  it("leaves out the separate project's notes, nothing else, and keeps the license", () => {
     expect(attributes()).toEqual(expect.arrayContaining(["docs/superpowers/specs/2026-12-14-scam-drill-design.md export-ignore", "docs/superpowers/notes/2026-12-14-schedule-to-submission.md export-ignore"]));
     expect(attributes().filter((l) => l.includes("export-ignore"))).toHaveLength(5);
     expect(read("LICENSE")).toMatch(/^MIT License\n\nCopyright \(c\) 2026 /);

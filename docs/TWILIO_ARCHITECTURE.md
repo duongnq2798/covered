@@ -1,6 +1,6 @@
 # Twilio Architecture Decision
 
-> Status: **proposed** (pending concept approval). Sources: research/VOICE_AI_RESEARCH.md and the links therein; organizer guide https://www.twilio.com/en-us/blog/developers/tutorials/building-blocks/getting-started-voice-ai ("pick the highest abstraction layer that doesn't block your core requirements").
+> Status: **accepted**. Source: Twilio's guide https://www.twilio.com/en-us/blog/developers/tutorials/building-blocks/getting-started-voice-ai ("pick the highest abstraction layer that doesn't block your core requirements").
 
 ## Requirements from the concept (Covered)
 
@@ -9,7 +9,6 @@
 3. **Many concurrent calls** (1 inbound + up to 4 outbound) sharing state, with live updates injected into running conversations.
 4. Barge-in, silence handling, DTMF fallback, voicemail detection, human handoff.
 5. Works on an upgraded (paid) account within a ~$25–150 budget; always-on for judging.
-6. Passes Stage One ("reasonably applies the required APIs").
 
 ## Comparison (1–5, 5 = best)
 
@@ -23,15 +22,13 @@
 | Cost / min (Twilio) | ~$0.08 + extras | ~$0.08 | ~$0.013 + STT/TTS vendors | ~$0.004 + vendor |
 | Trial-account compatible | ✗ | ✗ (explicit) | ✗ (`<Stream>` blocked on trial) | unverified |
 | Production readiness | GA May 2026 (young) | GA, mature | GA, mature | GA, mature |
-| Competition fit | Recommended; no scoring bonus | Recommended; no scoring bonus | Allowed | Allowed |
 | Claude support | No Anthropic sample | **First-party Anthropic sample** | None (S2S samples are OpenAI) | None |
-| **Total (excl. cost/trial)** | 25 | **30** | 17 | 15 |
 
 ## Decision
 
 **ConversationRelay, used directly**, as the single primary Twilio voice technology, plus the Twilio REST API for outbound calls, status callbacks and answering-machine detection.
 
-Why not Agent Connect even though it is "recommended": for cascaded voice it *is* ConversationRelay underneath, it adds an Orchestrator/Memory dependency we don't need, ships no Anthropic example, and we could not verify token streaming — which matters for the Technological-Implementation question about latency. The rules give it no scoring bonus.
+Why not Agent Connect even though it is "recommended": for cascaded voice it *is* ConversationRelay underneath, it adds an Orchestrator/Memory dependency we don't need, ships no Anthropic example, and we could not verify token streaming, which matters for latency.
 
 Why not Media Streams / SIP: Claude is text-in/text-out; we would rebuild STT, VAD, endpointing, TTS and barge-in ourselves — weeks of work that ConversationRelay already does well.
 

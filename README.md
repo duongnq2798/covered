@@ -60,10 +60,10 @@ Open **[Take the call yourself](https://77-216-230-5.sslip.io/try)** and press S
 1. Call that number from your phone. Covered answers, says it is an AI, and asks for the access code the team gives out.
 2. Enter the code on your keypad and press #, or say it. You get three tries.
 3. You are **Lan**, a caregiver, and you are sick. Tell Covered you can't make your shift, and say yes when it checks which one.
-4. Covered calls Minh, Rosa and Grace at once. All three follow a script on a simulated phone, so no other phone rings; the negotiation and the booking are the real ones. Rosa can only do the first half, Grace's voicemail picks up, and Minh offers the last hour until Covered asks for the rest of the shift.
+4. Covered calls Minh, Rosa and Grace at once. These three calls follow a script on a simulated phone, so no other phone rings; the ranking, the rules that split the shift and the booking are the live ones. Rosa can only do the first half, Grace's voicemail picks up, and Minh offers the last hour until Covered asks for the rest of the shift.
 5. Stay on the line: Covered tells you who is covering which hours, reads you a six-digit receipt code, then hangs up. Type the code on the Try page to open the receipt of your call. It never calls you back and sends no texts.
 
-Covered never stores your number, only a keyed hash of it for the limits: 2 runs per number a day and one at a time, 10 phone runs a day in all, 5 wrong codes per number a day, and the same 5-minute and spend limits as any run. A call-in run has no live Board; its receipt opens with the code read out at the end of the call.
+Covered never stores your number, only a keyed hash of it for the limits: 2 runs per number a day and one at a time, 20 phone runs a day in all on the live line (`TRY_PHONE_CALLS_PER_DAY`, 10 by default), 5 wrong codes per number a day, and the same 5-minute and spend limits as any run. A call-in run has no live Board; its receipt opens with the code read out at the end of the call.
 
 Why you call Covered and not the reverse: the Twilio account behind this demo was registered outside the US, and Twilio refuses its calls to +1 numbers (error 21216). Calls *to* it work. Covered can still call your phone, as Minh, in a country outside +1 that `TRY_PHONE_COUNTRIES` allows; the Try page offers **Call my phone** only then.
 
@@ -71,7 +71,7 @@ To keep the bill bounded: 3 runs per address a day, 5 minutes and 20 messages pe
 
 ## Quick start for developers
 
-You need **Node 22.19 or later**. No accounts are needed: everything is simulated, nothing is dialed and Claude is never called.
+You need **Node 22.19 or later**. No accounts are needed: everything is simulated, nothing is dialed and Claude is never called, except in the two rows below marked "with Claude", which need an Anthropic key.
 
 ```bash
 git clone https://github.com/duongnq2798/covered.git && cd covered
@@ -86,9 +86,9 @@ Open http://localhost:8080. Then:
 | The landing page | `/` |
 | The recorded simulated run | `/campaigns/cmp_demo_run/replay` |
 | Service health | `/status` (JSON at `/api/status`) |
-| A live Board in a throwaway world | `npm run e2e:server`, then `/board/<id>` with an id from `/api/campaigns` |
+| A live Board in a throwaway world | `npm run e2e:server`, then `http://127.0.0.1:4173/board/<id>` with an id from `http://127.0.0.1:4173/api/campaigns` |
 | Try it, with Claude | `cp .env.example .env`, set `ANTHROPIC_API_KEY`, restart, open `/try` |
-| A text conversation in the terminal | `npm run sim` |
+| A text conversation in the terminal, with Claude | set `ANTHROPIC_API_KEY` in `.env` as above, then `npm run sim` |
 
 ## How it works
 

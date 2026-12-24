@@ -48,7 +48,7 @@ export const PRIVACY_SECTIONS: readonly DocSection[] = [
     title: "Your number, in phone mode",
     body: (
       <ul>
-        <li>When you call Covered, your number is never written down. A keyed hash of it stays with your run for 7 days, so the server can enforce 2 runs per number a day and count wrong access codes, and is deleted with the run. Your run has no link and no receipt; its words are kept as text for those 7 days.</li>
+        <li>When you call Covered, your number is never written down. A keyed hash of it stays with your run for 7 days, so the server can enforce 2 runs per number a day and count wrong access codes, and is deleted with the run. Your run has a receipt, which includes the words of your call. It opens with the six-digit code Covered reads out when the run finishes, and anyone with that code or the receipt's link can read it. Those words are kept as text for the same 7 days.</li>
         <li>When Covered calls you instead (outside the US and Canada), your number is kept only inside your run while it is live, and handed to Twilio to place that one call. Pages and the receipt show it masked, with no more than its last two digits. When the run ends, the number is overwritten, and the same keyed hash stays for 7 days.</li>
         <li>The server's log line for the call shows the number masked to its last four digits.</li>
         <li>If you say your number out loud on the call, those words are part of the run's text for its 7 days, like anything else you say.</li>
